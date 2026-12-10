@@ -72,7 +72,11 @@ Vehicle-Rental-System/
 ├── config.py                           # Environment-based config (requires SECRET_KEY outside testing)
 ├── database.py                         # MySQL 8 connection pool, read snapshot refresh, atomic transactions
 ├── init_db.py                          # Helper to apply schema.sql and seed.sql safely
-├── requirements.txt                    # Python dependencies
+├── Procfile                            # Gunicorn process entrypoint for Render / Railway
+├── Dockerfile                          # Production container build (Python 3.12 + Gunicorn)
+├── render.yaml                         # Render Blueprint deployment configuration
+├── railway.json                        # Railway Nixpacks deployment configuration
+├── requirements.txt                    # Python dependencies (including Gunicorn)
 ├── pytest.ini                          # Pytest configuration
 ├── .env.example                        # Environment variable template
 ├── .gitignore                          # Excludes .env, .venv/, caches, logs
@@ -284,12 +288,47 @@ python app.py
 ```
 Open `http://127.0.0.1:5000` in your browser.
 
+For production WSGI serving locally:
+```bash
+gunicorn --bind 0.0.0.0:5000 --workers 2 --threads 4 "app:create_app()"
+```
+
 ### Sample Seed Accounts
 | Role | Email | Password |
 | --- | --- | --- |
 | Admin | `admin@velorent.com` | `Admin@123` |
 | Customer | `aarav@example.com` | `Customer@123` |
 | Customer | `maya@example.com` | `Customer@123` |
+
+---
+
+## Deployment Guide (Railway / Render / Docker)
+
+The repository includes production deployment configs (`Procfile`, `Dockerfile`, `render.yaml`, `railway.json`, `requirements.txt` with `gunicorn`) and a `/health` liveness endpoint.
+
+### Option A: Deploy on Railway (App + Managed MySQL 8)
+1. Create a new Railway project from this GitHub repository and add a **MySQL** service in the same project.
+2. In your Flask service **Variables**, add:
+   - `SECRET_KEY` = random 32+ char secret (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`)
+   - `FLASK_DEBUG` = `false`
+   - `SESSION_COOKIE_SECURE` = `true`
+   - Reference or copy your MySQL service's `MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE` (or set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`).
+3. Railway automatically builds with Nixpacks and starts `gunicorn` via `railway.json` / `Procfile`.
+4. Initialize the schema & sample data once against your Railway MySQL instance:
+   ```bash
+   python init_db.py
+   ```
+
+### Option B: Deploy on Render (`render.yaml` Blueprint)
+1. Provision a MySQL 8 database (e.g., Aiven, AWS RDS, or Railway MySQL).
+2. In Render, choose **New + -> Blueprint** and select this GitHub repository (reads `render.yaml`, auto-generates `SECRET_KEY`, and uses `/health` for health checks).
+3. Enter `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` in the Render environment prompt, then run `database/schema.sql` and `database/seed.sql` (or `python init_db.py`) against your MySQL 8 database.
+
+### Option C: Docker
+```bash
+docker build -t velorent-web .
+docker run -p 5000:5000 --env-file .env velorent-web
+```
 
 ---
 

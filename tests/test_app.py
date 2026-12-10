@@ -1489,7 +1489,10 @@ def test_all_routes_templates_and_frontend_assets(app_and_state):
     app_obj, _ = app_and_state
     client = app_obj.test_client()
 
-    # 1. Verify 404 and 405 handlers
+    # 1. Verify /health plus 404 and 405 handlers
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.get_json()["status"] == "ok"
     assert client.get("/non-existent-route").status_code == 404
     assert client.get("/api/non-existent").status_code == 404
     assert client.delete("/api/vehicles").status_code == 405

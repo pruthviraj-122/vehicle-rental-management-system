@@ -1,12 +1,18 @@
 """Public and customer HTML page routes."""
 
-from flask import Blueprint, abort, redirect, render_template, url_for
+from flask import Blueprint, abort, jsonify, redirect, render_template, url_for
 from app.auth import current_user, login_required
 from app.routes import default_date_window
 from database import serialize_row, serialize_rows
 from app.services import review_service, vehicle_service
 
 main_bp = Blueprint("main", __name__)
+
+
+@main_bp.route("/health", methods=["GET"])
+def health_check():
+    """Lightweight liveness endpoint for deployment health checks."""
+    return jsonify({"status": "ok"}), 200
 
 
 def _render_customer_page(template_name):

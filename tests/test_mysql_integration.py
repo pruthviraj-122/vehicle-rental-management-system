@@ -55,6 +55,11 @@ def mysql_app():
         cursor.execute(f"DROP DATABASE IF EXISTS `{cfg['db_name']}`")
         for stmt in split_sql_statements(schema_sql):
             cursor.execute(stmt)
+    except mysql.connector.Error as exc:
+        pytest.skip(
+            f"MySQL user '{cfg['user']}' cannot manage test database '{cfg['db_name']}' ({exc}); "
+            "set TEST_DB_USER/TEST_DB_PASSWORD with privileges on the test database."
+        )
     finally:
         cursor.close()
         conn.close()
