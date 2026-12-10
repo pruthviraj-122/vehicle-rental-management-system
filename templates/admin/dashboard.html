@@ -1,0 +1,437 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard | VeloRent{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1>Admin Operations Dashboard</h1>
+      <p style="margin:0.25rem 0 0; color:var(--text-muted);">Manage fleet vehicles, categories, customer accounts, bookings, payments, and return inspections.</p>
+    </div>
+    <button class="btn btn-primary" id="openAddVehicleBtn" type="button">+ Add New Vehicle</button>
+  </div>
+
+  <!-- 6 Core KPI Cards -->
+  <div class="kpi-grid" id="adminKpiGrid">
+    <div class="kpi-card">
+      <small>Total Vehicles</small>
+      <div class="kpi-value" id="kpiVehicles">0</div>
+      <div class="kpi-sub" id="kpiVehiclesSub">Available: 0 | Maintenance: 0</div>
+    </div>
+    <div class="kpi-card">
+      <small>Total Customers</small>
+      <div class="kpi-value" id="kpiCustomers">0</div>
+      <div class="kpi-sub" id="kpiCustomersSub">Active accounts: 0</div>
+    </div>
+    <div class="kpi-card">
+      <small>Total Bookings</small>
+      <div class="kpi-value" id="kpiBookings">0</div>
+      <div class="kpi-sub" id="kpiBookingsSub">Confirmed/Active: 0</div>
+    </div>
+    <div class="kpi-card">
+      <small>Pending Bookings</small>
+      <div class="kpi-value" id="kpiPendingBookings">0</div>
+      <div class="kpi-sub">Awaiting admin approval</div>
+    </div>
+    <div class="kpi-card">
+      <small>Completed Bookings</small>
+      <div class="kpi-value" id="kpiCompletedBookings">0</div>
+      <div class="kpi-sub" id="kpiCancelledSub">Cancelled/Rejected: 0</div>
+    </div>
+    <div class="kpi-card">
+      <small>Total Recorded Revenue</small>
+      <div class="kpi-value" id="kpiRevenue">$0.00</div>
+      <div class="kpi-sub" id="kpiRevenueSub">Pending: $0.00</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="adminBookingsTab" type="button">Bookings</button>
+    <button class="tab-btn" data-tab="adminVehiclesTab" type="button">Vehicles &amp; Categories</button>
+    <button class="tab-btn" data-tab="adminReturnsTab" type="button">Returns</button>
+    <button class="tab-btn" data-tab="adminPaymentsTab" type="button">Payments</button>
+    <button class="tab-btn" data-tab="adminCustomersTab" type="button">Customers</button>
+    <button class="tab-btn" data-tab="adminStatsTab" type="button">Fleet Statistics</button>
+  </div>
+
+  <!-- Bookings Panel -->
+  <div class="tab-panel active" id="adminBookingsTab">
+    <div class="card" style="margin-bottom:1rem; padding:0.9rem 1.1rem; display:flex; gap:0.85rem; align-items:center; flex-wrap:wrap;">
+      <label for="adminBookingFilter" style="margin:0;">Filter Status:</label>
+      <select id="adminBookingFilter" style="width:auto;">
+        <option value="">All Statuses</option>
+        <option value="pending">Pending</option>
+        <option value="confirmed">Confirmed</option>
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="cancelled">Cancelled</option>
+        <option value="rejected">Rejected</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Customer</th>
+            <th>Vehicle</th>
+            <th>Dates</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Payment</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminBookingsBody">
+          <tr><td colspan="8" class="empty-state">Loading bookings...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Vehicles & Categories Panel -->
+  <div class="tab-panel" id="adminVehiclesTab">
+    <div class="card" style="margin-bottom:1rem; padding:1rem 1.15rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.8rem; flex-wrap:wrap; margin-bottom:0.85rem;">
+        <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
+          <input id="adminVehicleSearch" type="text" placeholder="Search brand, model, reg..." style="width:210px;">
+          <select id="adminVehicleTypeFilter" style="width:auto;">
+            <option value="">All Types (Cars &amp; Bikes)</option>
+            <option value="car">Cars</option>
+            <option value="bike">Bikes</option>
+          </select>
+          <select id="adminVehicleCategoryFilter" style="width:auto;">
+            <option value="">All Categories</option>
+          </select>
+          <select id="adminVehicleStatusFilter" style="width:auto;">
+            <option value="">All Statuses</option>
+            <option value="available">Available</option>
+            <option value="maintenance">Maintenance</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="resetAdminVehicleFilters" type="button">Reset Filters</button>
+      </div>
+      <div id="adminCategorySummary" style="display:flex; gap:0.45rem; flex-wrap:wrap;"></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Vehicle</th>
+            <th>Type / Category</th>
+            <th>Reg. No</th>
+            <th>Specs</th>
+            <th>Daily Rate</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminVehiclesBody">
+          <tr><td colspan="8" class="empty-state">Loading vehicles...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Returns Panel -->
+  <div class="tab-panel" id="adminReturnsTab">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Return #</th>
+            <th>Booking #</th>
+            <th>Customer</th>
+            <th>Vehicle</th>
+            <th>Return Date</th>
+            <th>Condition &amp; Fuel</th>
+            <th>Fees (Late + Damage)</th>
+            <th>Processed By</th>
+          </tr>
+        </thead>
+        <tbody id="adminReturnsBody">
+          <tr><td colspan="8" class="empty-state">Loading returns...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Payments Panel -->
+  <div class="tab-panel" id="adminPaymentsTab">
+    <div class="card" style="margin-bottom:1rem; padding:0.9rem 1.1rem; display:flex; gap:0.85rem; align-items:center; flex-wrap:wrap;">
+      <label for="adminPaymentFilter" style="margin:0;">Filter Payment Status:</label>
+      <select id="adminPaymentFilter" style="width:auto;">
+        <option value="">All Payments</option>
+        <option value="paid">Paid</option>
+        <option value="pending">Pending</option>
+        <option value="refunded">Refunded</option>
+        <option value="failed">Failed</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tx Ref</th>
+            <th>Booking #</th>
+            <th>Customer</th>
+            <th>Vehicle</th>
+            <th>Amount</th>
+            <th>Method</th>
+            <th>Status</th>
+            <th>Update</th>
+          </tr>
+        </thead>
+        <tbody id="adminPaymentsBody">
+          <tr><td colspan="8" class="empty-state">Loading payments...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Customers Panel -->
+  <div class="tab-panel" id="adminCustomersTab">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email &amp; Phone</th>
+            <th>Driver License</th>
+            <th>Bookings</th>
+            <th>Total Paid</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminCustomersBody">
+          <tr><td colspan="8" class="empty-state">Loading customers...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Stats Panel -->
+  <div class="tab-panel" id="adminStatsTab">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Vehicle</th>
+            <th>Type</th>
+            <th>Total Bookings</th>
+            <th>Booked Value</th>
+          </tr>
+        </thead>
+        <tbody id="adminTopVehiclesBody">
+          <tr><td colspan="4" class="empty-state">Loading statistics...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Vehicle Add/Edit Modal -->
+<div class="modal-backdrop" id="vehicleModal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="vehicleModalTitle">Add Vehicle</h3>
+      <button class="modal-close" type="button" data-close-modal="vehicleModal">&times;</button>
+    </div>
+    <form id="vehicleForm">
+      <input type="hidden" id="vehicleId">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="vType">Vehicle Type *</label>
+          <select id="vType" required>
+            <option value="car">Car</option>
+            <option value="bike">Bike</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="vCategory">Category *</label>
+          <input id="vCategory" list="categoryOptions" type="text" required maxlength="50" placeholder="SUV, Sedan, Cruiser, Sport...">
+          <datalist id="categoryOptions">
+            <option value="Sedan">
+            <option value="SUV">
+            <option value="Hatchback">
+            <option value="Electric">
+            <option value="Cruiser">
+            <option value="Sport">
+            <option value="Adventure">
+            <option value="Scooter">
+            <option value="Electric Scooter">
+          </datalist>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="vBrand">Brand *</label>
+          <input id="vBrand" type="text" required maxlength="60" placeholder="Toyota">
+        </div>
+        <div class="form-group">
+          <label for="vModel">Model *</label>
+          <input id="vModel" type="text" required maxlength="80" placeholder="Camry Hybrid">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="vYear">Year *</label>
+          <input id="vYear" type="number" min="1980" max="2100" value="2025" required>
+        </div>
+        <div class="form-group">
+          <label for="vRegNo">Registration Number *</label>
+          <input id="vRegNo" type="text" required maxlength="30" placeholder="KA-01-VR-9999">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="vFuel">Fuel Type *</label>
+          <select id="vFuel" required>
+            <option value="petrol">Petrol</option>
+            <option value="diesel">Diesel</option>
+            <option value="electric">Electric</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="vTransmission">Transmission *</label>
+          <select id="vTransmission" required>
+            <option value="automatic">Automatic</option>
+            <option value="manual">Manual</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="vSeats">Seating Capacity *</label>
+          <input id="vSeats" type="number" min="1" max="20" value="5" required>
+        </div>
+        <div class="form-group">
+          <label for="vStatus">Status *</label>
+          <select id="vStatus" required>
+            <option value="available">Available</option>
+            <option value="maintenance">Maintenance</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="vDailyRate">Daily Rate ($) *</label>
+          <input id="vDailyRate" type="number" step="0.01" min="1" required placeholder="75.00">
+        </div>
+        <div class="form-group">
+          <label for="vDeposit">Security Deposit ($)</label>
+          <input id="vDeposit" type="number" step="0.01" min="0" value="200.00">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="vImageUrl">Image URL (optional)</label>
+        <input id="vImageUrl" type="text" maxlength="255" placeholder="/static/images/car-sedan.jpg">
+      </div>
+      <div class="form-group">
+        <label for="vDescription">Description</label>
+        <textarea id="vDescription" rows="2" maxlength="2000"></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button class="btn btn-secondary" type="button" data-close-modal="vehicleModal">Cancel</button>
+        <button class="btn btn-primary" type="submit">Save Vehicle</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Booking Details Modal -->
+<div class="modal-backdrop" id="bookingDetailsModal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="bookingDetailsTitle">Booking Details</h3>
+      <button class="modal-close" type="button" data-close-modal="bookingDetailsModal">&times;</button>
+    </div>
+    <div id="bookingDetailsBody">Loading...</div>
+  </div>
+</div>
+
+<!-- Customer Booking History Modal -->
+<div class="modal-backdrop" id="customerBookingsModal">
+  <div class="modal-dialog" style="max-width:720px;">
+    <div class="modal-header">
+      <h3 id="customerBookingsTitle">Customer Booking History</h3>
+      <button class="modal-close" type="button" data-close-modal="customerBookingsModal">&times;</button>
+    </div>
+    <div id="customerBookingsModalBody">Loading...</div>
+  </div>
+</div>
+
+<!-- Process Return Modal -->
+<div class="modal-backdrop" id="returnModal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Process Vehicle Return</h3>
+      <button class="modal-close" type="button" data-close-modal="returnModal">&times;</button>
+    </div>
+    <form id="returnForm">
+      <input type="hidden" id="returnBookingId">
+      <p id="returnBookingLabel" style="color:var(--text-muted); margin-top:0;"></p>
+      <div id="returnLateFeeHint" class="alert alert-info" style="display:none;"></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="retDate">Actual Return Date &amp; Time *</label>
+          <input id="retDate" type="datetime-local" required>
+        </div>
+        <div class="form-group">
+          <label for="retOdometer">Odometer Reading (km)</label>
+          <input id="retOdometer" type="number" min="0" placeholder="19500">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="retFuel">Fuel / Battery Level *</label>
+          <select id="retFuel" required>
+            <option value="full">Full</option>
+            <option value="three_quarters">3/4</option>
+            <option value="half">Half</option>
+            <option value="quarter">Quarter</option>
+            <option value="empty">Empty</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="retCondition">Vehicle Condition *</label>
+          <select id="retCondition" required>
+            <option value="excellent">Excellent</option>
+            <option value="good">Good</option>
+            <option value="minor_damage">Minor Damage</option>
+            <option value="major_damage">Major Damage (Sets Maintenance)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="retLateFee">Late Fee ($) <small>(Auto-calculated)</small></label>
+          <input id="retLateFee" type="number" step="0.01" min="0" value="0.00">
+        </div>
+        <div class="form-group">
+          <label for="retDamageFee">Damage Fee ($)</label>
+          <input id="retDamageFee" type="number" step="0.01" min="0" value="0.00">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="retRemarks">Inspection Remarks</label>
+        <textarea id="retRemarks" rows="2" maxlength="1000" placeholder="Scratches, fuel notes, accessory checklist..."></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button class="btn btn-secondary" type="button" data-close-modal="returnModal">Cancel</button>
+        <button class="btn btn-success" type="submit">Complete Return</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#4338ca"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="276" rx="180" ry="14" fill="#020617" opacity="0.6"/>
+  <circle cx="200" cy="236" r="34" fill="none" stroke="#0f172a" stroke-width="12"/>
+  <circle cx="200" cy="236" r="18" fill="#94a3b8"/>
+  <circle cx="430" cy="236" r="34" fill="none" stroke="#0f172a" stroke-width="12"/>
+  <circle cx="430" cy="236" r="18" fill="#94a3b8"/>
+  <path d="M185 172 L295 172 L305 220 L215 220 Q175 215 185 172 Z" fill="#818cf8"/>
+  <path d="M295 215 L370 215 L385 130 L405 130 L430 236" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M192 162 L272 162" stroke="#0f172a" stroke-width="12" stroke-linecap="round"/>
+  <text x="36" y="48" fill="#c7d2fe" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="2">CITY SCOOTER</text>
+</svg>

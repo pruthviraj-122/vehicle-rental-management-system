@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="272" rx="220" ry="18" fill="#020617" opacity="0.6"/>
+  <path d="M120 220 L150 165 Q175 130 230 125 L385 125 Q435 128 470 165 L525 180 Q545 188 545 215 L545 235 L115 235 Q110 228 120 220 Z" fill="url(#body)"/>
+  <path d="M225 138 L375 138 Q415 140 445 168 L182 168 Q200 142 225 138 Z" fill="#0f172a" opacity="0.85"/>
+  <rect x="295" y="138" width="8" height="30" fill="#cbd5e1"/>
+  <path d="M510 190 L542 195 L535 208 L508 205 Z" fill="#38bdf8"/>
+  <path d="M118 196 L142 194 L140 208 L116 208 Z" fill="#f43f5e"/>
+  <circle cx="195" cy="238" r="36" fill="#0f172a" stroke="#475569" stroke-width="6"/>
+  <circle cx="195" cy="238" r="16" fill="#cbd5e1"/>
+  <circle cx="450" cy="238" r="36" fill="#0f172a" stroke="#475569" stroke-width="6"/>
+  <circle cx="450" cy="238" r="16" fill="#cbd5e1"/>
+  <text x="36" y="48" fill="#93c5fd" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="2">EXECUTIVE SEDAN</text>
+</svg>

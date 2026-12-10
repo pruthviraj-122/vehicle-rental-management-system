@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="272" rx="220" ry="18" fill="#020617" opacity="0.6"/>
+  <path d="M120 220 L155 162 Q185 124 245 120 L375 120 Q430 124 472 166 L526 184 Q545 192 544 218 L544 235 L116 235 Z" fill="url(#body)"/>
+  <path d="M230 132 L370 132 Q415 135 448 168 L185 168 Q205 138 230 132 Z" fill="#0f172a" opacity="0.9"/>
+  <path d="M510 192 L542 197 L536 208 L508 205 Z" fill="#e0f2fe"/>
+  <circle cx="195" cy="238" r="36" fill="#0f172a" stroke="#94a3b8" stroke-width="6"/>
+  <circle cx="195" cy="238" r="16" fill="#38bdf8"/>
+  <circle cx="450" cy="238" r="36" fill="#0f172a" stroke="#94a3b8" stroke-width="6"/>
+  <circle cx="450" cy="238" r="16" fill="#38bdf8"/>
+  <path d="M578 40 L558 64 L572 64 L562 88 L590 58 L575 58 Z" fill="#38bdf8"/>
+  <text x="36" y="48" fill="#bae6fd" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="2">ELECTRIC PERFORMANCE</text>
+</svg>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}VeloRent | Premium Car &amp; Bike Rentals{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="{{ url_for('main.index') }}">
+        <span class="brand-mark">V</span>
+        <span>VeloRent</span>
+      </a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation">&#9776;</button>
+      <nav class="nav-links" id="navLinks">
+        <a class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">Browse Fleet</a>
+        <a class="nav-link" href="{{ url_for('main.index') }}#carsSection">Cars</a>
+        <a class="nav-link" href="{{ url_for('main.index') }}#bikesSection">Bikes</a>
+        {% if current_user %}
+          {% if current_user.role == 'admin' %}
+            <a class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">Admin Dashboard</a>
+          {% else %}
+            <a class="nav-link {% if request.endpoint == 'main.customer_dashboard' %}active{% endif %}" href="{{ url_for('main.customer_dashboard') }}">Dashboard</a>
+            <a class="nav-link {% if request.endpoint == 'main.booking_history' %}active{% endif %}" href="{{ url_for('main.booking_history') }}">Bookings</a>
+            <a class="nav-link {% if request.endpoint == 'main.payment_history' %}active{% endif %}" href="{{ url_for('main.payment_history') }}">Payments</a>
+          {% endif %}
+          <span class="nav-user-pill">{{ current_user.full_name }} ({{ current_user.role|capitalize }})</span>
+          <a class="nav-link" href="{{ url_for('auth.logout') }}">Logout</a>
+        {% else %}
+          <a class="nav-link {% if request.endpoint == 'auth.login_page' %}active{% endif %}" href="{{ url_for('auth.login_page') }}">Login</a>
+          <a class="btn btn-primary btn-sm" href="{{ url_for('auth.register_page') }}">Register</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+    </div>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div><strong>VeloRent Mobility</strong> &mdash; Car &amp; Bike Rental Management Platform</div>
+      <div style="display:flex; gap:1.2rem; flex-wrap:wrap;">
+        <a href="{{ url_for('main.index') }}#carsSection" style="color:#cbd5e1;">Cars Fleet</a>
+        <a href="{{ url_for('main.index') }}#bikesSection" style="color:#cbd5e1;">Bikes Fleet</a>
+        {% if current_user %}
+          <a href="{{ url_for('main.customer_dashboard') }}" style="color:#cbd5e1;">Dashboard</a>
+        {% else %}
+          <a href="{{ url_for('auth.login_page') }}" style="color:#cbd5e1;">Login</a>
+          <a href="{{ url_for('auth.register_page') }}" style="color:#cbd5e1;">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

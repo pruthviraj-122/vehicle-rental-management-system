@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="276" rx="225" ry="18" fill="#020617" opacity="0.6"/>
+  <path d="M112 225 L125 142 Q132 115 170 112 L385 112 Q425 114 460 155 L525 172 Q545 182 545 215 L545 235 L112 235 Z" fill="url(#body)"/>
+  <rect x="160" y="126" width="115" height="42" rx="6" fill="#0f172a" opacity="0.85"/>
+  <path d="M290 126 L382 126 Q415 128 438 168 L290 168 Z" fill="#0f172a" opacity="0.85"/>
+  <rect x="175" y="102" width="180" height="7" rx="3" fill="#64748b"/>
+  <path d="M512 184 L544 190 L538 205 L510 202 Z" fill="#fbbf24"/>
+  <circle cx="195" cy="238" r="40" fill="#0f172a" stroke="#64748b" stroke-width="7"/>
+  <circle cx="195" cy="238" r="18" fill="#e2e8f0"/>
+  <circle cx="452" cy="238" r="40" fill="#0f172a" stroke="#64748b" stroke-width="7"/>
+  <circle cx="452" cy="238" r="18" fill="#e2e8f0"/>
+  <text x="36" y="48" fill="#6ee7b7" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="2">ALL-TERRAIN SUV</text>
+</svg>

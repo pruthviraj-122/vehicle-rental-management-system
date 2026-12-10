@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Booking History | VeloRent{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1>Booking History</h1>
+      <p style="margin:0.25rem 0 0; color:var(--text-muted);">Review all past and upcoming vehicle reservations, cancel eligible bookings, or rate completed rentals.</p>
+    </div>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+      <a class="btn btn-secondary" href="{{ url_for('main.customer_dashboard') }}">Dashboard</a>
+      <a class="btn btn-primary" href="{{ url_for('main.index') }}">+ New Booking</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.25rem; padding:1rem 1.25rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
+    <label for="bookingHistoryFilter" style="margin:0;">Filter by Status:</label>
+    <select id="bookingHistoryFilter" style="width:auto;">
+      <option value="">All Bookings</option>
+      <option value="pending">Pending</option>
+      <option value="confirmed">Confirmed</option>
+      <option value="active">Active</option>
+      <option value="completed">Completed</option>
+      <option value="cancelled">Cancelled</option>
+      <option value="rejected">Rejected</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Booking #</th>
+          <th>Vehicle</th>
+          <th>Dates</th>
+          <th>Total</th>
+          <th>Booking Status</th>
+          <th>Payment</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="customerBookingsBody">
+        <tr><td colspan="7" class="empty-state">Loading booking history...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Review Modal -->
+<div class="modal-backdrop" id="reviewModal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Submit Vehicle Review</h3>
+      <button class="modal-close" type="button" data-close-modal="reviewModal">&times;</button>
+    </div>
+    <form id="reviewForm">
+      <input type="hidden" id="reviewBookingId">
+      <p id="reviewVehicleLabel" style="color:var(--text-muted); margin-top:0;"></p>
+      <div class="form-group">
+        <label for="reviewRating">Rating (1 to 5 Stars) *</label>
+        <select id="reviewRating" required>
+          <option value="5">5 - Excellent</option>
+          <option value="4">4 - Very Good</option>
+          <option value="3">3 - Good</option>
+          <option value="2">2 - Fair</option>
+          <option value="1">1 - Poor</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="reviewComment">Review Comment</label>
+        <textarea id="reviewComment" rows="3" maxlength="1000" placeholder="Share your experience with the vehicle condition and ride quality..."></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button class="btn btn-secondary" type="button" data-close-modal="reviewModal">Cancel</button>
+        <button class="btn btn-primary" type="submit">Submit Review</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Cancel Modal -->
+<div class="modal-backdrop" id="cancelModal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Cancel Booking</h3>
+      <button class="modal-close" type="button" data-close-modal="cancelModal">&times;</button>
+    </div>
+    <form id="cancelForm">
+      <input type="hidden" id="cancelBookingId">
+      <p style="color:var(--text-muted); margin-top:0;">Eligible paid bookings are automatically marked for refund upon cancellation.</p>
+      <div class="form-group">
+        <label for="cancelReason">Reason for Cancellation (Optional)</label>
+        <input id="cancelReason" type="text" maxlength="255" placeholder="Change in travel plans">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button class="btn btn-secondary" type="button" data-close-modal="cancelModal">Keep Booking</button>
+        <button class="btn btn-danger" type="submit">Confirm Cancellation</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

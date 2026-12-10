@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#be123c"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#e11d48"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="272" rx="200" ry="16" fill="#020617" opacity="0.6"/>
+  <path d="M135 224 L152 148 Q162 120 205 118 L360 118 Q408 120 445 162 L505 178 Q522 186 522 216 L522 234 L132 234 Z" fill="url(#body)"/>
+  <path d="M202 132 L352 132 Q390 135 420 168 L175 168 Q185 138 202 132 Z" fill="#0f172a" opacity="0.88"/>
+  <circle cx="205" cy="236" r="35" fill="#0f172a" stroke="#cbd5e1" stroke-width="6"/>
+  <circle cx="205" cy="236" r="15" fill="#f1f5f9"/>
+  <circle cx="435" cy="236" r="35" fill="#0f172a" stroke="#cbd5e1" stroke-width="6"/>
+  <circle cx="435" cy="236" r="15" fill="#f1f5f9"/>
+  <text x="36" y="48" fill="#fecdd3" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="2">URBAN HATCHBACK</text>
+</svg>

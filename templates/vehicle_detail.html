@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ vehicle.brand }} {{ vehicle.model }} | VeloRent{% endblock %}
+{% block content %}
+<div class="container">
+  <div style="padding-top:1.5rem;">
+    <a href="{{ url_for('main.index') }}">&larr; Back to Fleet</a>
+  </div>
+
+  <div class="detail-layout">
+    <div>
+      <div class="detail-image-box">
+        {% set fallback_img = '/static/images/car-sedan.svg' if vehicle.vehicle_type == 'car' else '/static/images/bike-cruiser.svg' %}
+        <img src="{{ vehicle.image_url or fallback_img }}"
+             alt="{{ vehicle.brand }} {{ vehicle.model }}"
+             onerror="this.onerror=null;this.src='{{ fallback_img }}';">
+      </div>
+
+      <div class="card" style="margin-top:1.5rem;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
+          <div>
+            <span class="badge badge-{{ vehicle.status }}">{{ vehicle.status }}</span>
+            <h1 style="margin:0.4rem 0 0.25rem; font-size:1.85rem;">{{ vehicle.brand }} {{ vehicle.model }}</h1>
+            <p style="margin:0; color:var(--text-muted);">{{ vehicle.year }} &bull; {{ vehicle.category }} &bull; Reg: {{ vehicle.registration_number }}</p>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:1.75rem; font-weight:800; color:var(--navy);">${{ "%.2f"|format(vehicle.daily_rate|float) }}</div>
+            <small style="color:var(--text-subtle);">per day &bull; &#9733; {{ "%.1f"|format(vehicle.avg_rating|float) }} ({{ vehicle.review_count }} reviews)</small>
+          </div>
+        </div>
+
+        <p style="margin-top:1rem; color:var(--text-muted);">{{ vehicle.description or 'Well-maintained fleet vehicle ready for pickup.' }}</p>
+
+        <div class="spec-table">
+          <div class="spec-item"><small>Type</small><strong>{{ vehicle.vehicle_type }}</strong></div>
+          <div class="spec-item"><small>Fuel Type</small><strong>{{ vehicle.fuel_type }}</strong></div>
+          <div class="spec-item"><small>Transmission</small><strong>{{ vehicle.transmission }}</strong></div>
+          <div class="spec-item"><small>Seating</small><strong>{{ vehicle.seating_capacity }} Person(s)</strong></div>
+          <div class="spec-item"><small>Security Deposit</small><strong>${{ "%.2f"|format(vehicle.security_deposit|float) }}</strong></div>
+          <div class="spec-item"><small>Category</small><strong>{{ vehicle.category }}</strong></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1.5rem;">
+        <h2 style="margin-top:0; font-size:1.25rem;">Customer Reviews ({{ reviews|length }})</h2>
+        {% if reviews %}
+          {% for r in reviews %}
+            <div style="padding:0.85rem 0; border-bottom:1px solid var(--border);">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>{{ r.customer_name }}</strong>
+                <span style="color:#d97706; font-weight:700;">{{ '&#9733;' * r.rating }}{{ '&#9734;' * (5 - r.rating) }} ({{ r.rating }}/5)</span>
+              </div>
+              <p style="margin:0.35rem 0 0.2rem; color:var(--text-muted);">{{ r.comment or 'No written comment.' }}</p>
+              <small style="color:var(--text-subtle);">{{ r.created_at }}</small>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p style="color:var(--text-muted); margin-bottom:0;">No reviews yet for this vehicle. Complete a rental to be the first to review!</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <aside class="card" style="position:sticky; top:88px;">
+      <h2 style="margin-top:0; font-size:1.3rem;">Book This Vehicle</h2>
+      {% if vehicle.status != 'available' %}
+        <div class="alert alert-warning">
+          This vehicle is currently marked <strong>{{ vehicle.status }}</strong> and cannot be booked right now.
+        </div>
+      {% endif %}
+
+      <form id="bookingForm"
+            data-vehicle-id="{{ vehicle.vehicle_id }}"
+            data-daily-rate="{{ vehicle.daily_rate }}"
+            data-deposit="{{ vehicle.security_deposit }}"
+            data-logged-in="{{ 'true' if current_user else 'false' }}">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bookingStartDate">Start Date *</label>
+            <input id="bookingStartDate" name="start_date" type="date" min="{{ today }}" value="{{ today }}" required>
+          </div>
+          <div class="form-group">
+            <label for="bookingEndDate">End Date *</label>
+            <input id="bookingEndDate" name="end_date" type="date" min="{{ today }}" value="{{ tomorrow }}" required>
+          </div>
+        </div>
+
+        <div id="availabilityBanner" class="alert alert-info" style="display:none;"></div>
+
+        <div class="price-summary">
+          <div class="price-summary-row">
+            <span>Daily Rate</span>
+            <span>${{ "%.2f"|format(vehicle.daily_rate|float) }}</span>
+          </div>
+          <div class="price-summary-row">
+            <span>Duration (inclusive days)</span>
+            <span id="summaryDays">2 day(s)</span>
+          </div>
+          <div class="price-summary-row">
+            <span>Refundable Security Deposit</span>
+            <span>${{ "%.2f"|format(vehicle.security_deposit|float) }}</span>
+          </div>
+          <div class="price-summary-row price-summary-total">
+            <span>Rental Total</span>
+            <span id="summaryTotal">${{ "%.2f"|format((vehicle.daily_rate|float) * 2) }}</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="pickupLocation">Pickup Hub</label>
+          <select id="pickupLocation" name="pickup_location">
+            <option value="Main Hub - Downtown">Main Hub - Downtown</option>
+            <option value="Airport Terminal Desk">Airport Terminal Desk</option>
+            <option value="Tech Park Station">Tech Park Station</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="paymentMethod">Payment Method</label>
+          <select id="paymentMethod" name="payment_method">
+            <option value="card">Credit / Debit Card (Instant Confirmation Paid)</option>
+            <option value="upi">UPI (Instant Paid)</option>
+            <option value="net_banking">Net Banking (Instant Paid)</option>
+            <option value="cash">Pay Cash at Pickup (Pending)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="bookingNotes">Notes (Optional)</label>
+          <textarea id="bookingNotes" name="notes" rows="2" maxlength="500" placeholder="Child seat, helmet size, flight arrival time..."></textarea>
+        </div>
+
+        {% if current_user %}
+          <button class="btn btn-primary btn-block" id="bookSubmitBtn" type="submit" {% if vehicle.status != 'available' %}disabled{% endif %}>
+            Confirm Reservation Request
+          </button>
+        {% else %}
+          <a class="btn btn-primary btn-block" href="{{ url_for('auth.login_page', next=request.path) }}">
+            Login to Book Vehicle
+          </a>
+        {% endif %}
+      </form>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vehicle_detail.js') }}"></script>
+{% endblock %}

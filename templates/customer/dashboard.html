@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Customer Dashboard | VeloRent{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1>Welcome, {{ current_user.full_name }}</h1>
+      <p style="margin:0.25rem 0 0; color:var(--text-muted);">Overview of your reservations, upcoming pickups, and payment activity.</p>
+    </div>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+      <a class="btn btn-secondary" href="{{ url_for('main.booking_history') }}">Full Booking History</a>
+      <a class="btn btn-secondary" href="{{ url_for('main.payment_history') }}">Payment History</a>
+      <a class="btn btn-primary" href="{{ url_for('main.index') }}">+ Book Vehicle</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <small>Total Bookings</small>
+      <div class="kpi-value" id="custTotalBookings">0</div>
+      <div class="kpi-sub" id="custUpcomingSub">Active/Pending: 0</div>
+    </div>
+    <div class="kpi-card">
+      <small>Completed Trips</small>
+      <div class="kpi-value" id="custCompletedBookings">0</div>
+      <div class="kpi-sub">Eligible for customer reviews</div>
+    </div>
+    <div class="kpi-card">
+      <small>Total Paid</small>
+      <div class="kpi-value" id="custTotalPaid">$0.00</div>
+      <div class="kpi-sub" id="custPendingPaySub">Pending: $0.00</div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="bookingsTab" type="button">Recent Bookings</button>
+    <button class="tab-btn" data-tab="paymentsTab" type="button">Recent Payments</button>
+  </div>
+
+  <div class="tab-panel active" id="bookingsTab">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Booking #</th>
+            <th>Vehicle</th>
+            <th>Dates</th>
+            <th>Total</th>
+            <th>Booking Status</th>
+            <th>Payment</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="customerBookingsBody">
+          <tr><td colspan="7" class="empty-state">Loading your bookings...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="paymentsTab">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Transaction Ref</th>
+            <th>Booking #</th>
+            <th>Vehicle</th>
+            <th>Amount</th>
+            <th>Method</th>
+            <th>Status</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody id="customerPaymentsBody">
+          <tr><td colspan="7" class="empty-state">Loading payment records...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Review Modal -->
+<div class="modal-backdrop" id="reviewModal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Submit Vehicle Review</h3>
+      <button class="modal-close" type="button" data-close-modal="reviewModal">&times;</button>
+    </div>
+    <form id="reviewForm">
+      <input type="hidden" id="reviewBookingId">
+      <p id="reviewVehicleLabel" style="color:var(--text-muted); margin-top:0;"></p>
+      <div class="form-group">
+        <label for="reviewRating">Rating (1 to 5 Stars) *</label>
+        <select id="reviewRating" required>
+          <option value="5">5 - Excellent</option>
+          <option value="4">4 - Very Good</option>
+          <option value="3">3 - Good</option>
+          <option value="2">2 - Fair</option>
+          <option value="1">1 - Poor</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="reviewComment">Review Comment</label>
+        <textarea id="reviewComment" rows="3" maxlength="1000" placeholder="Share your experience with the vehicle condition and ride quality..."></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button class="btn btn-secondary" type="button" data-close-modal="reviewModal">Cancel</button>
+        <button class="btn btn-primary" type="submit">Submit Review</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Cancel Modal -->
+<div class="modal-backdrop" id="cancelModal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Cancel Booking</h3>
+      <button class="modal-close" type="button" data-close-modal="cancelModal">&times;</button>
+    </div>
+    <form id="cancelForm">
+      <input type="hidden" id="cancelBookingId">
+      <p style="color:var(--text-muted); margin-top:0;">Eligible paid bookings are automatically marked for refund upon cancellation.</p>
+      <div class="form-group">
+        <label for="cancelReason">Reason for Cancellation (Optional)</label>
+        <input id="cancelReason" type="text" maxlength="255" placeholder="Change in travel plans">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button class="btn btn-secondary" type="button" data-close-modal="cancelModal">Keep Booking</button>
+        <button class="btn btn-danger" type="submit">Confirm Cancellation</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

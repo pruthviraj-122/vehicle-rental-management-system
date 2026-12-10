@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} | VeloRent{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card auth-wrapper" style="text-align:center;">
+    <h1 style="font-size:3rem; margin:0 0 0.5rem;">{{ code }}</h1>
+    <p style="color: var(--text-muted); margin-bottom:1.5rem;">{{ message }}</p>
+    <a class="btn btn-primary" href="{{ url_for('main.index') }}">Return to Home</a>
+  </div>
+</div>
+{% endblock %}

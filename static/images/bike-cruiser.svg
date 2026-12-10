@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c1917"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="280" rx="200" ry="15" fill="#020617" opacity="0.6"/>
+  <circle cx="185" cy="232" r="46" fill="none" stroke="#1e293b" stroke-width="14"/>
+  <circle cx="185" cy="232" r="32" fill="none" stroke="#94a3b8" stroke-width="3"/>
+  <circle cx="455" cy="232" r="46" fill="none" stroke="#1e293b" stroke-width="14"/>
+  <circle cx="455" cy="232" r="32" fill="none" stroke="#94a3b8" stroke-width="3"/>
+  <path d="M185 232 L265 180 L365 178 L455 232" stroke="#cbd5e1" stroke-width="10" stroke-linecap="round"/>
+  <path d="M250 155 Q310 130 375 152 L365 178 L260 180 Z" fill="#f59e0b"/>
+  <path d="M165 162 Q205 155 250 165 L245 182 L162 178 Z" fill="#0f172a"/>
+  <path d="M375 152 L405 120 L422 122 M405 120 L455 232" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="422" cy="148" r="12" fill="#fef08a"/>
+  <text x="36" y="48" fill="#fde68a" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="2">CLASSIC CRUISER</text>
+</svg>

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Payment History | VeloRent{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1>Payment History</h1>
+      <p style="margin:0.25rem 0 0; color:var(--text-muted);">Track all rental payments, pending cash settlements, and automatic cancellation refunds.</p>
+    </div>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+      <a class="btn btn-secondary" href="{{ url_for('main.customer_dashboard') }}">Dashboard</a>
+      <a class="btn btn-secondary" href="{{ url_for('main.booking_history') }}">Booking History</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <small>Paid Amount</small>
+      <div class="kpi-value" id="paySummaryPaid">$0.00</div>
+      <div class="kpi-sub">Settled transactions</div>
+    </div>
+    <div class="kpi-card">
+      <small>Pending Amount</small>
+      <div class="kpi-value" id="paySummaryPending">$0.00</div>
+      <div class="kpi-sub">Cash or fee balances</div>
+    </div>
+    <div class="kpi-card">
+      <small>Refunded Amount</small>
+      <div class="kpi-value" id="paySummaryRefunded">$0.00</div>
+      <div class="kpi-sub">Cancelled/rejected bookings</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.25rem; padding:1rem 1.25rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
+    <label for="paymentHistoryFilter" style="margin:0;">Filter by Status:</label>
+    <select id="paymentHistoryFilter" style="width:auto;">
+      <option value="">All Payments</option>
+      <option value="paid">Paid</option>
+      <option value="pending">Pending</option>
+      <option value="refunded">Refunded</option>
+      <option value="failed">Failed</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Transaction Ref</th>
+          <th>Booking #</th>
+          <th>Vehicle</th>
+          <th>Amount</th>
+          <th>Method</th>
+          <th>Status</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody id="customerPaymentsBody">
+        <tr><td colspan="7" class="empty-state">Loading payment records...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

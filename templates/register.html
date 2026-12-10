@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Customer Registration | VeloRent{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card auth-wrapper">
+    <h1 style="margin:0 0 0.35rem; font-size:1.6rem;">Create Customer Account</h1>
+    <p style="color:var(--text-muted); margin:0 0 1.4rem;">Register once to book cars and bikes seamlessly.</p>
+
+    <form method="POST" action="{{ url_for('auth.register_submit') }}" id="registerForm">
+      <div class="form-group">
+        <label for="full_name">Full Name *</label>
+        <input id="full_name" name="full_name" type="text" value="{{ (form_data or {}).get('full_name', '') }}" required maxlength="100" placeholder="Aarav Sharma">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="email">Email Address *</label>
+          <input id="email" name="email" type="email" value="{{ (form_data or {}).get('email', '') }}" required maxlength="150" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label for="phone">Phone Number *</label>
+          <input id="phone" name="phone" type="tel" value="{{ (form_data or {}).get('phone', '') }}" required maxlength="20" placeholder="+91-9876543210">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="driver_license_no">Driver License Number (Optional)</label>
+        <input id="driver_license_no" name="driver_license_no" type="text" value="{{ (form_data or {}).get('driver_license_no', '') }}" maxlength="50" placeholder="KA01-20210045123">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="password">Password (min 8 chars) *</label>
+          <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label for="confirm_password">Confirm Password *</label>
+          <input id="confirm_password" name="confirm_password" type="password" required minlength="8" autocomplete="new-password">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Create Account</button>
+    </form>
+
+    <p style="margin-top:1.2rem; font-size:0.9rem; text-align:center; color:var(--text-muted);">
+      Already have an account? <a href="{{ url_for('auth.login_page') }}">Sign in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

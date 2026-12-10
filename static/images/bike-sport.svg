@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="280" rx="200" ry="15" fill="#020617" opacity="0.6"/>
+  <circle cx="185" cy="232" r="46" fill="none" stroke="#020617" stroke-width="15"/>
+  <circle cx="185" cy="232" r="30" fill="none" stroke="#38bdf8" stroke-width="3"/>
+  <circle cx="455" cy="232" r="46" fill="none" stroke="#020617" stroke-width="15"/>
+  <circle cx="455" cy="232" r="30" fill="none" stroke="#38bdf8" stroke-width="3"/>
+  <path d="M160 150 L245 170 L325 135 L435 155 L410 198 L255 210 Z" fill="#2563eb"/>
+  <path d="M355 135 L408 118 L455 232" stroke="#f8fafc" stroke-width="7" stroke-linecap="round"/>
+  <path d="M185 232 L270 195 L345 195" stroke="#94a3b8" stroke-width="9" stroke-linecap="round"/>
+  <text x="36" y="48" fill="#93c5fd" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="2">SPORT MOTORCYCLE</text>
+</svg>

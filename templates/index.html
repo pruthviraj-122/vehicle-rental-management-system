@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}VeloRent | Browse Cars &amp; Bikes{% endblock %}
+{% block content %}
+{% set cars = vehicles | selectattr('vehicle_type', 'equalto', 'car') | list %}
+{% set bikes = vehicles | selectattr('vehicle_type', 'equalto', 'bike') | list %}
+
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="hero-eyebrow">Cars &amp; Motorcycles On Demand</span>
+      <h1>Drive the right vehicle for every mile.</h1>
+      <p>From executive sedans and all-terrain SUVs to classic cruisers and electric scooters &mdash; transparent daily rates, instant date-availability checks, and effortless online reservations.</p>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <strong>{{ cars|length }} Cars</strong>
+          <span>Sedans, SUVs &amp; EVs</span>
+        </div>
+        <div class="hero-stat">
+          <strong>{{ bikes|length }} Bikes</strong>
+          <span>Cruisers, Sport &amp; Scooters</span>
+        </div>
+        <div class="hero-stat">
+          <strong>24/7</strong>
+          <span>Roadside Support</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-search-card">
+      <h2>Check Availability by Dates</h2>
+      <form id="heroSearchForm">
+        <div class="form-group">
+          <label for="heroVehicleType">Vehicle Type</label>
+          <select id="heroVehicleType">
+            <option value="">All Cars &amp; Bikes</option>
+            <option value="car">Cars Only</option>
+            <option value="bike">Bikes &amp; Scooters Only</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="heroStartDate">Pickup Date</label>
+            <input id="heroStartDate" type="date" min="{{ today }}" value="{{ today }}">
+          </div>
+          <div class="form-group">
+            <label for="heroEndDate">Return Date</label>
+            <input id="heroEndDate" type="date" min="{{ today }}" value="{{ tomorrow }}">
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Find Available Vehicles</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="container" id="fleetCatalog">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:0.5rem;">
+    <div class="type-pills" role="tablist" aria-label="Vehicle type filter" style="margin-bottom:0;">
+      <button class="type-pill active" data-type="" type="button">All Fleet</button>
+      <button class="type-pill" data-type="car" type="button">Cars</button>
+      <button class="type-pill" data-type="bike" type="button">Bikes &amp; Scooters</button>
+    </div>
+    <span id="catalogCount" style="color: var(--text-muted); font-size:0.92rem; font-weight:600;">Showing {{ vehicles|length }} vehicle(s)</span>
+  </div>
+
+  <form class="filter-bar" id="catalogFilterForm" style="margin-top:0.85rem;">
+    <input type="hidden" id="filterVehicleType" name="vehicle_type" value="">
+    <div class="filter-grid">
+      <div>
+        <label for="filterSearch">Search</label>
+        <input id="filterSearch" name="search" type="text" placeholder="Brand, model, category...">
+      </div>
+      <div>
+        <label for="filterFuel">Fuel</label>
+        <select id="filterFuel" name="fuel_type">
+          <option value="">Any Fuel</option>
+          <option value="petrol">Petrol</option>
+          <option value="diesel">Diesel</option>
+          <option value="electric">Electric</option>
+          <option value="hybrid">Hybrid</option>
+        </select>
+      </div>
+      <div>
+        <label for="filterTransmission">Transmission</label>
+        <select id="filterTransmission" name="transmission">
+          <option value="">Any</option>
+          <option value="automatic">Automatic</option>
+          <option value="manual">Manual</option>
+        </select>
+      </div>
+      <div>
+        <label for="filterMaxRate">Max $/Day</label>
+        <input id="filterMaxRate" name="max_rate" type="number" min="1" step="1" placeholder="e.g. 100">
+      </div>
+      <div>
+        <label for="filterStartDate">Start Date</label>
+        <input id="filterStartDate" name="start_date" type="date" min="{{ today }}">
+      </div>
+      <div>
+        <label for="filterEndDate">End Date</label>
+        <input id="filterEndDate" name="end_date" type="date" min="{{ today }}">
+      </div>
+      <div>
+        <label for="filterSort">Sort By</label>
+        <select id="filterSort" name="sort">
+          <option value="">Featured</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="rating_desc">Highest Rated</option>
+          <option value="newest">Newest Year</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:0.45rem;">
+        <button class="btn btn-primary" type="submit">Filter</button>
+        <button class="btn btn-secondary" type="button" id="resetFiltersBtn">Reset</button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Separate Cars Section -->
+  <div class="fleet-section" id="carsSection">
+    <div class="fleet-section-head">
+      <h2>Cars Fleet</h2>
+      <span class="count-pill" id="carsCount">{{ cars|length }} car(s)</span>
+    </div>
+    <div class="vehicle-grid" id="carsGrid">
+      {% for v in cars %}
+        <article class="vehicle-card">
+          <div class="vehicle-card-media">
+            <img src="{{ v.image_url or '/static/images/car-sedan.svg' }}"
+                 alt="{{ v.brand }} {{ v.model }}"
+                 onerror="this.onerror=null;this.src='/static/images/car-sedan.svg';">
+            <span class="vehicle-type-tag">{{ v.category }}</span>
+            <span class="vehicle-rating-tag">&#9733; {{ "%.1f"|format(v.avg_rating|float) }} ({{ v.review_count }})</span>
+          </div>
+          <div class="vehicle-card-body">
+            <h3 class="vehicle-card-title">{{ v.brand }} {{ v.model }}</h3>
+            <div class="vehicle-card-sub">{{ v.year }} &bull; {{ v.registration_number }}</div>
+            <div class="spec-chips">
+              <span class="spec-chip">{{ v.fuel_type }}</span>
+              <span class="spec-chip">{{ v.transmission }}</span>
+              <span class="spec-chip">{{ v.seating_capacity }} seats</span>
+            </div>
+            <div class="vehicle-card-footer">
+              <div class="price-block">
+                <strong>${{ "%.2f"|format(v.daily_rate|float) }}</strong>
+                <span>/ day</span>
+              </div>
+              <a class="btn btn-primary btn-sm" href="{{ url_for('main.vehicle_detail', vehicle_id=v.vehicle_id) }}">View &amp; Book</a>
+            </div>
+          </div>
+        </article>
+      {% else %}
+        <div class="card empty-state" style="grid-column: 1 / -1;">No cars match your current filters.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Separate Bikes Section -->
+  <div class="fleet-section" id="bikesSection">
+    <div class="fleet-section-head">
+      <h2>Bikes &amp; Scooters Fleet</h2>
+      <span class="count-pill" id="bikesCount">{{ bikes|length }} bike(s)</span>
+    </div>
+    <div class="vehicle-grid" id="bikesGrid">
+      {% for v in bikes %}
+        <article class="vehicle-card">
+          <div class="vehicle-card-media">
+            <img src="{{ v.image_url or '/static/images/bike-cruiser.svg' }}"
+                 alt="{{ v.brand }} {{ v.model }}"
+                 onerror="this.onerror=null;this.src='/static/images/bike-cruiser.svg';">
+            <span class="vehicle-type-tag">{{ v.category }}</span>
+            <span class="vehicle-rating-tag">&#9733; {{ "%.1f"|format(v.avg_rating|float) }} ({{ v.review_count }})</span>
+          </div>
+          <div class="vehicle-card-body">
+            <h3 class="vehicle-card-title">{{ v.brand }} {{ v.model }}</h3>
+            <div class="vehicle-card-sub">{{ v.year }} &bull; {{ v.registration_number }}</div>
+            <div class="spec-chips">
+              <span class="spec-chip">{{ v.fuel_type }}</span>
+              <span class="spec-chip">{{ v.transmission }}</span>
+              <span class="spec-chip">{{ v.seating_capacity }} seats</span>
+            </div>
+            <div class="vehicle-card-footer">
+              <div class="price-block">
+                <strong>${{ "%.2f"|format(v.daily_rate|float) }}</strong>
+                <span>/ day</span>
+              </div>
+              <a class="btn btn-primary btn-sm" href="{{ url_for('main.vehicle_detail', vehicle_id=v.vehicle_id) }}">View &amp; Book</a>
+            </div>
+          </div>
+        </article>
+      {% else %}
+        <div class="card empty-state" style="grid-column: 1 / -1;">No bikes match your current filters.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/catalog.js') }}"></script>
+{% endblock %}
