@@ -9,6 +9,8 @@ from app.validators import (
     FUEL_LEVELS,
     PAYMENT_METHODS,
     VEHICLE_CONDITIONS,
+    ValidationError,
+    parse_bool,
     parse_datetime,
     parse_decimal,
     parse_int,
@@ -71,17 +73,17 @@ def process_return(booking_id, admin_user_id, payload):
     raw_late_fee = payload.get("late_fee")
     damage_fee = parse_decimal(payload.get("damage_fee", "0.00"), "Damage fee", min_val=Decimal("0.00"))
     remarks = (payload.get("remarks") or "").strip()[:1000] or None
-    mark_pending_paid = bool(payload.get("mark_pending_paid", True))
-    send_to_maintenance = bool(payload.get("send_to_maintenance", False)) or vehicle_condition == "major_damage"
+    mark_pending_paid = parse_bool(payload.get("mark_pending_paid"), default=True)
+    send_to_maintenance = parse_bool(payload.get("send_to_maintenance"), default=False) or vehicle_condition == "major_damage"
     fee_payment_method = validate_enum(
         payload.get("fee_payment_method", "cash"), PAYMENT_METHODS, "fee payment method"
     )
-    fee_collected = bool(payload.get("fee_collected", True))
+    fee_collected = parse_bool(payload.get("fee_collected"), default=True)
 
     with db_transaction() as (_, cursor):
         cursor.execute(
             """
-            SELECT booking_id, user_id, vehicle_id, end_date, daily_rate_snapshot, booking_status
+            SELECT booking_id, user_id, vehicle_id, start_date, end_date, daily_rate_snapshot, booking_status
             FROM bookings
             WHERE booking_id = %s
             FOR UPDATE
@@ -96,6 +98,8 @@ def process_return(booking_id, admin_user_id, payload):
                 f"Cannot process return for a booking with status '{booking['booking_status']}'.",
                 409,
             )
+        if actual_return_date.date() < booking["start_date"]:
+            raise ValidationError("Actual return date cannot be earlier than the booking start date.")
 
         cursor.execute("SELECT return_id FROM `returns` WHERE booking_id = %s", (booking_id,))
         if cursor.fetchone():

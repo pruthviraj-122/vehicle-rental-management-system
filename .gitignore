@@ -2,15 +2,26 @@
 __pycache__/
 *.py[cod]
 *$py.class
+*.pyo
 *.egg-info/
+
+# Virtual environments
 .venv/
 venv/
-.pytest_cache/
 
 # Environment & local secrets
 .env
+.env.*
+!.env.example
 
-# IDE
+# Testing & coverage
+.pytest_cache/
+.coverage
+
+# IDE & OS
 .vscode/
 .idea/
 .DS_Store
+
+# Logs
+*.log

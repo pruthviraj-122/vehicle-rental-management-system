@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!bookingForm) return;
 
   const vehicleId = bookingForm.dataset.vehicleId;
+  const vehicleStatus = bookingForm.dataset.vehicleStatus || "available";
   const dailyRate = Number(bookingForm.dataset.dailyRate || 0);
   const startInput = document.getElementById("bookingStartDate");
   const endInput = document.getElementById("bookingEndDate");
@@ -35,6 +36,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     summaryDays.textContent = `${days} day(s)`;
     summaryTotal.textContent = formatMoney(days * dailyRate);
+
+    if (vehicleStatus !== "available") {
+      if (submitBtn) submitBtn.disabled = true;
+      return false;
+    }
+
+    setBanner("Checking live availability...", "info");
+    if (submitBtn) submitBtn.disabled = true;
 
     try {
       const data = await apiRequest(

@@ -1,5 +1,7 @@
-"""Authentication helpers, password hashing, and role-based access decorators."""
+"""Authentication helpers, password hashing, CSRF protection, and role-based access decorators."""
 
+import hmac
+import secrets
 from functools import wraps
 from flask import session, redirect, url_for, request, jsonify, flash
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -18,10 +20,30 @@ def verify_password(password_hash, plain_password):
     return check_password_hash(password_hash, plain_password)
 
 
+def get_csrf_token():
+    """Return or initialize the per-session CSRF token."""
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
+def validate_csrf_token(submitted_token):
+    """Verify a submitted CSRF token against the active session token."""
+    session_token = session.get("_csrf_token")
+    if not session_token or not submitted_token:
+        return False
+    return hmac.compare_digest(str(session_token), str(submitted_token))
+
+
 def set_user_session(user):
     """Store authenticated user metadata in the Flask session."""
+    csrf_token = session.get("_csrf_token")
     session.clear()
     session.permanent = True
+    if csrf_token:
+        session["_csrf_token"] = csrf_token
     session["user_id"] = user["user_id"]
     session["full_name"] = user["full_name"]
     session["email"] = user["email"]
@@ -49,7 +71,7 @@ def _is_api_request():
     return request.path.startswith("/api/") or request.is_json
 
 
-def _verify_active_session_user():
+def verify_active_session_user():
     """Verify the session user still exists and is active in the database."""
     user_id = session.get("user_id")
     if not user_id:
@@ -69,7 +91,7 @@ def login_required(view):
     """Require an authenticated, active user session for a route."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        db_user = _verify_active_session_user()
+        db_user = verify_active_session_user()
         if not db_user:
             if _is_api_request():
                 return jsonify({"error": "Authentication required."}), 401
@@ -84,7 +106,7 @@ def role_required(*allowed_roles):
     def decorator(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
-            db_user = _verify_active_session_user()
+            db_user = verify_active_session_user()
             if not db_user:
                 if _is_api_request():
                     return jsonify({"error": "Authentication required."}), 401
@@ -104,7 +126,7 @@ def admin_required(view):
     """Require an authenticated, active admin user session for a route."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        db_user = _verify_active_session_user()
+        db_user = verify_active_session_user()
         if not db_user:
             if _is_api_request():
                 return jsonify({"error": "Authentication required."}), 401

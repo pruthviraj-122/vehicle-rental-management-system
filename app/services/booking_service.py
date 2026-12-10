@@ -6,11 +6,55 @@ from decimal import Decimal
 from database import db_transaction, query_all, query_one
 from app.services import ServiceError
 from app.validators import (
+    BOOKING_STATUSES,
     PAYMENT_METHODS,
     require_non_empty,
     validate_enum,
     validate_rental_dates,
 )
+
+
+def _settle_cancelled_or_rejected_payments(cursor, booking_id):
+    """Refund paid payments and mark pending payments failed when a booking is cancelled/rejected."""
+    cursor.execute(
+        """
+        UPDATE payments
+        SET payment_status = CASE
+            WHEN payment_status = 'paid' THEN 'refunded'
+            WHEN payment_status = 'pending' THEN 'failed'
+            ELSE payment_status
+        END
+        WHERE booking_id = %s
+        """,
+        (booking_id,),
+    )
+
+
+def _verify_payment_for_transition(cursor, booking_id, action):
+    """Verify payment status before approving or activating a booking."""
+    cursor.execute(
+        """
+        SELECT payment_id, payment_method, payment_status
+        FROM payments
+        WHERE booking_id = %s
+        ORDER BY payment_id ASC
+        LIMIT 1
+        """,
+        (booking_id,),
+    )
+    payment = cursor.fetchone()
+    if not payment:
+        return
+    if payment["payment_status"] in ("failed", "refunded"):
+        raise ServiceError(
+            f"Cannot {action} booking because payment status is '{payment['payment_status']}'.",
+            409,
+        )
+    if action == "activate" and payment["payment_method"] != "cash" and payment["payment_status"] != "paid":
+        raise ServiceError(
+            "Online payment must be 'paid' before marking the vehicle picked up.",
+            409,
+        )
 
 
 def create_booking(user_id, vehicle_id, start_str, end_str, payment_method, pickup_location=None, notes=None):
@@ -243,8 +287,9 @@ def list_all_bookings(status_filter=None):
     conditions = []
     params = []
     if status_filter:
+        status_val = validate_enum(status_filter, BOOKING_STATUSES, "booking status")
         conditions.append("b.booking_status = %s")
-        params.append(status_filter.strip().lower())
+        params.append(status_val)
 
     where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
     sql = f"""
@@ -324,18 +369,7 @@ def cancel_booking(booking_id, actor_user_id, actor_role, reason=None):
             (cleaned_reason, booking_id),
         )
 
-        cursor.execute(
-            """
-            UPDATE payments
-            SET payment_status = CASE
-                WHEN payment_status = 'paid' THEN 'refunded'
-                WHEN payment_status = 'pending' THEN 'failed'
-                ELSE payment_status
-            END
-            WHERE booking_id = %s
-            """,
-            (booking_id,),
-        )
+        _settle_cancelled_or_rejected_payments(cursor, booking_id)
 
     return {"booking_id": booking_id, "booking_status": "cancelled"}
 
@@ -370,6 +404,7 @@ def update_booking_status(booking_id, action, reason=None):
                     f"Cannot approve booking because vehicle status is '{booking['vehicle_status']}'.",
                     409,
                 )
+            _verify_payment_for_transition(cursor, booking_id, "approve")
             cursor.execute(
                 """
                 SELECT booking_id
@@ -403,27 +438,18 @@ def update_booking_status(booking_id, action, reason=None):
                 """
                 UPDATE bookings
                 SET booking_status = 'rejected',
+                    cancelled_at = NOW(),
                     cancellation_reason = %s
                 WHERE booking_id = %s
                 """,
                 (rej_reason, booking_id),
             )
-            cursor.execute(
-                """
-                UPDATE payments
-                SET payment_status = CASE
-                    WHEN payment_status = 'paid' THEN 'refunded'
-                    WHEN payment_status = 'pending' THEN 'failed'
-                    ELSE payment_status
-                END
-                WHERE booking_id = %s
-                """,
-                (booking_id,),
-            )
+            _settle_cancelled_or_rejected_payments(cursor, booking_id)
 
         else:  # activate
             if booking["booking_status"] != "confirmed":
                 raise ServiceError("Only confirmed bookings can be marked active (picked up).", 409)
+            _verify_payment_for_transition(cursor, booking_id, "activate")
             new_status = "active"
             cursor.execute(
                 "UPDATE bookings SET booking_status = 'active' WHERE booking_id = %s",

@@ -7,6 +7,7 @@
     <p style="color:var(--text-muted); margin:0 0 1.4rem;">Access your customer rentals or administrator console.</p>
 
     <form method="POST" action="{{ url_for('auth.login_submit') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ next_url or '' }}">
       <div class="form-group">
         <label for="email">Email Address</label>

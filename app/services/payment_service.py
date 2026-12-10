@@ -31,8 +31,9 @@ def list_all_payments(status_filter=None):
     conditions = []
     params = []
     if status_filter:
+        status_val = validate_enum(status_filter, PAYMENT_STATUSES, "payment status")
         conditions.append("p.payment_status = %s")
-        params.append(status_filter.strip().lower())
+        params.append(status_val)
 
     where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
     sql = f"""

@@ -22,13 +22,24 @@ function showToast(message, type = "info") {
   }, 4200);
 }
 
+function getCsrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.getAttribute("content") : "";
+}
+
 async function apiRequest(url, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    const token = getCsrfToken();
+    if (token) headers["X-CSRF-Token"] = token;
+  }
   const config = {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
     ...options,
+    headers,
   };
   const response = await fetch(url, config);
   let data = {};
@@ -67,11 +78,30 @@ function closeModal(id) {
   if (modal) modal.classList.remove("open");
 }
 
+function setButtonLoading(button, isLoading, loadingLabel = "Processing...") {
+  if (!button) return;
+  if (isLoading) {
+    if (!button.dataset.originalText) {
+      button.dataset.originalText = button.textContent.trim();
+    }
+    button.disabled = true;
+    button.textContent = loadingLabel;
+  } else {
+    button.disabled = false;
+    if (button.dataset.originalText) {
+      button.textContent = button.dataset.originalText;
+    }
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const navToggle = document.getElementById("navToggle");
   const navLinks = document.getElementById("navLinks");
   if (navToggle && navLinks) {
-    navToggle.addEventListener("click", () => navLinks.classList.toggle("open"));
+    navToggle.addEventListener("click", () => {
+      const isOpen = navLinks.classList.toggle("open");
+      navToggle.setAttribute("aria-expanded", String(isOpen));
+    });
   }
 
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
@@ -82,6 +112,14 @@ document.addEventListener("DOMContentLoaded", () => {
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) backdrop.classList.remove("open");
     });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".modal-backdrop.open").forEach((modal) => {
+        modal.classList.remove("open");
+      });
+    }
   });
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {

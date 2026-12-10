@@ -7,8 +7,10 @@ from app.auth import (
     current_user,
     hash_password,
     set_user_session,
+    verify_active_session_user,
     verify_password,
 )
+from app.routes import get_request_payload
 from database import db_transaction, query_one
 from app.validators import (
     ValidationError,
@@ -21,15 +23,9 @@ from app.validators import (
 auth_bp = Blueprint("auth", __name__)
 
 
-def _payload():
-    if request.is_json:
-        data = request.get_json(silent=False)
-        return data if isinstance(data, dict) else {}
-    return request.form
-
-
 @auth_bp.route("/login", methods=["GET"])
 def login_page():
+    """Render the sign-in page or redirect already authenticated users."""
     if current_user():
         if current_user()["role"] == "admin":
             return redirect(url_for("admin.dashboard"))
@@ -39,7 +35,8 @@ def login_page():
 
 @auth_bp.route("/login", methods=["POST"])
 def login_submit():
-    data = _payload()
+    """Authenticate a user via email and password and establish a session."""
+    data = get_request_payload()
     next_url = (data.get("next") or request.args.get("next") or "").strip()
     try:
         email = validate_email(data.get("email"))
@@ -91,21 +88,26 @@ def login_submit():
 
 @auth_bp.route("/register", methods=["GET"])
 def register_page():
-    if current_user():
+    """Render customer registration page or redirect already authenticated users."""
+    user = current_user()
+    if user:
+        if user["role"] == "admin":
+            return redirect(url_for("admin.dashboard"))
         return redirect(url_for("main.customer_dashboard"))
     return render_template("register.html")
 
 
 @auth_bp.route("/register", methods=["POST"])
 def register_submit():
-    data = _payload()
+    """Register a new customer account with validated fields and hashed password."""
+    data = get_request_payload()
     try:
         full_name = require_non_empty(data.get("full_name"), "Full name", 100, min_len=2)
         email = validate_email(data.get("email"))
         phone = validate_phone(data.get("phone"))
         driver_license_no = (data.get("driver_license_no") or "").strip().upper() or None
-        if driver_license_no and len(driver_license_no) > 50:
-            raise ValidationError("Driver license number must be at most 50 characters.")
+        if driver_license_no and (len(driver_license_no) < 3 or len(driver_license_no) > 50):
+            raise ValidationError("Driver license number must be between 3 and 50 characters.")
         password = validate_password(data.get("password"))
         confirm_password = data.get("confirm_password")
         if confirm_password is not None and password != str(confirm_password):
@@ -174,6 +176,7 @@ def register_submit():
 
 @auth_bp.route("/logout", methods=["GET", "POST"])
 def logout():
+    """Clear the active session and redirect or return JSON confirmation."""
     clear_user_session()
     if request.is_json:
         return jsonify({"message": "Logged out successfully."})
@@ -183,7 +186,7 @@ def logout():
 
 @auth_bp.route("/api/auth/me", methods=["GET"])
 def api_me():
-    user = current_user()
-    if not user:
+    """Return the active authenticated user's session profile."""
+    if not verify_active_session_user():
         return jsonify({"error": "Not authenticated."}), 401
-    return jsonify({"user": user})
+    return jsonify({"user": current_user()})

@@ -158,15 +158,89 @@ class FakeCursor:
                     row["review_count"] = len(revs)
                     self._results = [row]
         elif "from vehicles v left join reviews r" in low:
+            idx = 0
+            status_f = None
+            if "v.status = %s" in low:
+                status_f = params[idx]
+                idx += 1
+            vtype_f = None
+            if "v.vehicle_type = %s" in low:
+                vtype_f = params[idx]
+                idx += 1
+            cat_f = None
+            if "lower(v.category) = %s" in low:
+                cat_f = params[idx]
+                idx += 1
+            fuel_f = None
+            if "v.fuel_type = %s" in low:
+                fuel_f = params[idx]
+                idx += 1
+            trans_f = None
+            if "v.transmission = %s" in low:
+                trans_f = params[idx]
+                idx += 1
+            max_rate_f = None
+            if "v.daily_rate <= %s" in low:
+                max_rate_f = params[idx]
+                idx += 1
+            search_f = None
+            if "v.brand like %s" in low:
+                raw_term = params[idx]
+                search_f = raw_term.strip("%").replace("\\%", "%").replace("\\_", "_").replace("\\\\", "\\").lower()
+                idx += 4
+            date_range = None
+            if "not exists" in low and "b.start_date <= %s and b.end_date >= %s" in low:
+                req_end, req_start = params[idx], params[idx + 1]
+                date_range = (req_start, req_end)
+                idx += 2
+
             rows = []
             for v in self.state.vehicles:
                 if "v.status = 'available'" in low and v["status"] != "available":
                     continue
+                if status_f and v["status"] != status_f:
+                    continue
+                if vtype_f and v["vehicle_type"] != vtype_f:
+                    continue
+                if cat_f and v["category"].lower() != cat_f:
+                    continue
+                if fuel_f and v["fuel_type"] != fuel_f:
+                    continue
+                if trans_f and v["transmission"] != trans_f:
+                    continue
+                if max_rate_f is not None and float(v["daily_rate"]) > float(max_rate_f):
+                    continue
+                if search_f:
+                    haystack = " ".join([v["brand"], v["model"], v["category"], v["registration_number"]]).lower()
+                    if search_f not in haystack:
+                        continue
+                if date_range:
+                    req_start, req_end = date_range
+                    has_conflict = any(
+                        b["vehicle_id"] == v["vehicle_id"]
+                        and b["booking_status"] in ("pending", "confirmed", "active")
+                        and b["start_date"] <= req_end
+                        and b["end_date"] >= req_start
+                        for b in self.state.bookings
+                    )
+                    if has_conflict:
+                        continue
                 revs = [r for r in self.state.reviews if r["vehicle_id"] == v["vehicle_id"]]
                 row = dict(v)
                 row["avg_rating"] = round(sum(r["rating"] for r in revs) / len(revs), 1) if revs else 0.0
                 row["review_count"] = len(revs)
                 rows.append(row)
+
+            if "order by v.daily_rate asc" in low:
+                rows.sort(key=lambda r: (r["daily_rate"], -r["vehicle_id"]))
+            elif "order by v.daily_rate desc" in low:
+                rows.sort(key=lambda r: (-r["daily_rate"], -r["vehicle_id"]))
+            elif "order by avg_rating desc" in low:
+                rows.sort(key=lambda r: (-r["avg_rating"], -r["review_count"]))
+            elif "order by v.year desc" in low:
+                rows.sort(key=lambda r: (-r["year"], -r["vehicle_id"]))
+            else:
+                rows.sort(key=lambda r: r["vehicle_id"])
             self._results = rows
         elif "from vehicles where vehicle_id = %s" in low:
             vid = params[0]
@@ -402,6 +476,8 @@ class FakeCursor:
             ]
         elif "where user_id = %s and role = 'customer'" in low:
             self._results = [dict(u) for u in self.state.users if u["user_id"] == params[0] and u["role"] == "customer"]
+        elif "select payment_id, payment_method, payment_status from payments where booking_id = %s" in low:
+            self._results = [dict(p) for p in self.state.payments if p["booking_id"] == params[0]]
         elif "select payment_id, amount, payment_method, payment_status, transaction_ref, paid_at, created_at from payments where booking_id = %s" in low:
             self._results = [dict(p) for p in self.state.payments if p["booking_id"] == params[0]]
 
@@ -470,7 +546,7 @@ class FakeCursor:
                         }
                     )
                     self._results = [row]
-        elif "select booking_id, user_id, booking_status from bookings where booking_id = %s" in low or "select booking_id, user_id, vehicle_id, booking_status from bookings where booking_id = %s" in low or "select booking_id, user_id, vehicle_id, end_date, daily_rate_snapshot, booking_status from bookings where booking_id = %s" in low:
+        elif "select booking_id, user_id, booking_status from bookings where booking_id = %s" in low or "select booking_id, user_id, vehicle_id, booking_status from bookings where booking_id = %s" in low or "select booking_id, user_id, vehicle_id, start_date, end_date, daily_rate_snapshot, booking_status from bookings where booking_id = %s" in low:
             bid = params[0]
             self._results = [dict(b) for b in self.state.bookings if b["booking_id"] == bid]
         elif "where b.user_id = %s" in low and "from bookings b" in low:
@@ -553,6 +629,17 @@ class FakeCursor:
                         p["payment_status"] = "refunded"
                     elif p["payment_status"] == "pending":
                         p["payment_status"] = "failed"
+        elif "select payment_id, payment_status from payments where payment_id = %s" in low:
+            self._results = [dict(p) for p in self.state.payments if p["payment_id"] == params[0]]
+        elif low.startswith("update payments set payment_status = 'paid'") and "where payment_id = %s" in low:
+            for p in self.state.payments:
+                if p["payment_id"] == params[0]:
+                    p["payment_status"] = "paid"
+                    p["paid_at"] = p["paid_at"] or datetime.now()
+        elif low.startswith("update payments set payment_status = %s where payment_id = %s"):
+            for p in self.state.payments:
+                if p["payment_id"] == params[1]:
+                    p["payment_status"] = params[0]
         elif low.startswith("update payments set payment_status = 'paid'") and "where booking_id = %s" in low:
             for p in self.state.payments:
                 if p["booking_id"] == params[0] and p["payment_status"] == "pending":
@@ -1160,4 +1247,317 @@ def test_qa_security_edge_cases_and_session_revocation(client, app_and_state):
     assert client.get("/api/bookings").status_code == 200
     state.users[1]["status"] = "inactive"
     assert client.get("/api/bookings").status_code == 401
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_validators_and_late_fee_unit():
+    from app.services.return_service import calculate_late_fee
+    from app.validators import parse_bool, parse_int, validate_email, validate_password, validate_phone
+
+    assert validate_email("  User@Example.COM ") == "user@example.com"
+    with pytest.raises(ValidationError):
+        validate_email("not-an-email")
+
+    assert validate_phone("+91-9876543210") == "+91-9876543210"
+    with pytest.raises(ValidationError):
+        validate_phone("123")
+
+    with pytest.raises(ValidationError):
+        validate_password("short")
+
+    # parse_bool handles string booleans safely (unlike Python bool("false"))
+    assert parse_bool("false", default=True) is False
+    assert parse_bool("0", default=True) is False
+    assert parse_bool("true", default=False) is True
+    assert parse_bool(None, default=True) is True
+    with pytest.raises(ValidationError):
+        parse_bool("maybe")
+
+    # parse_int rejects booleans
+    with pytest.raises(ValidationError):
+        parse_int(True, "vehicle_id", min_val=1)
+
+    # validate_vehicle_payload rejects protocol-relative // URLs
+    with pytest.raises(ValidationError):
+        validate_vehicle_payload(
+            {
+                "vehicle_type": "car",
+                "brand": "Honda",
+                "model": "City",
+                "year": 2025,
+                "registration_number": "KA-01-AA-1111",
+                "category": "Sedan",
+                "fuel_type": "petrol",
+                "transmission": "automatic",
+                "daily_rate": "60.00",
+                "image_url": "//evil.example.com/x.png",
+            }
+        )
+
+    # Max rental days (> 90) rejected
+    d1 = date.today() + timedelta(days=1)
+    d_long = d1 + timedelta(days=95)
+    with pytest.raises(ValidationError):
+        validate_rental_dates(d1.isoformat(), d_long.isoformat())
+
+    # Late fee unit calculation (1.25x daily rate per overdue day)
+    end_dt = date(2026, 12, 20)
+    assert calculate_late_fee(end_dt, datetime(2026, 12, 20, 18, 0), Decimal("80.00")) == (0, Decimal("0.00"))
+    assert calculate_late_fee(end_dt, datetime(2026, 12, 19, 12, 0), Decimal("80.00")) == (0, Decimal("0.00"))
+    assert calculate_late_fee(end_dt, datetime(2026, 12, 23, 9, 30), Decimal("80.00")) == (3, Decimal("300.00"))
+
+
+def test_security_config_headers_and_csrf(app_and_state):
+    from config import Config
+
+    # Production config rejects missing or placeholder SECRET_KEY
+    with pytest.raises(RuntimeError):
+        Config.validate_security({"TESTING": False, "SECRET_KEY": ""})
+    with pytest.raises(RuntimeError):
+        Config.validate_security({"TESTING": False, "SECRET_KEY": "change-this-to-a-strong-random-secret-key"})
+    with pytest.raises(RuntimeError):
+        Config.validate_security({"TESTING": False, "SECRET_KEY": "short"})
+    Config.validate_security({"TESTING": False, "SECRET_KEY": "a-very-strong-random-32-byte-secret"})
+
+    app_obj, _ = app_and_state
+    client = app_obj.test_client()
+
+    # Security headers present
+    resp = client.get("/login")
+    assert resp.status_code == 200
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert resp.headers.get("X-Frame-Options") == "SAMEORIGIN"
+    assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+    # Enforce CSRF protection on HTML form POSTs when CSRF_ENABLED is True
+    app_obj.config["CSRF_ENABLED"] = True
+    try:
+        missing_csrf = client.post(
+            "/login",
+            data={"email": "aarav@example.com", "password": "Customer@123"},
+        )
+        assert missing_csrf.status_code == 403
+
+        # Fetch login page to extract rendered csrf_token
+        import re
+        page_html = client.get("/login").data.decode("utf-8")
+        match = re.search(r'name="csrf_token"\s+value="([^"]+)"', page_html)
+        assert match is not None
+        valid_csrf = client.post(
+            "/login",
+            data={
+                "csrf_token": match.group(1),
+                "email": "aarav@example.com",
+                "password": "Customer@123",
+            },
+        )
+        assert valid_csrf.status_code == 302
+    finally:
+        app_obj.config["CSRF_ENABLED"] = False
+
+
+def test_catalog_filtering_sorting_and_date_availability(client, app_and_state):
+    _, state = app_and_state
+    state.vehicles.append(
+        {
+            "vehicle_id": 3,
+            "vehicle_type": "bike",
+            "brand": "Ather",
+            "model": "450X Pro",
+            "year": 2025,
+            "registration_number": "KA-01-BK-2004",
+            "category": "Electric Scooter",
+            "fuel_type": "electric",
+            "transmission": "automatic",
+            "seating_capacity": 2,
+            "daily_rate": Decimal("22.00"),
+            "security_deposit": Decimal("80.00"),
+            "status": "available",
+            "image_url": "/static/images/bike-scooter.jpg",
+            "description": "Electric scooter",
+        }
+    )
+
+    # Filter by vehicle_type, fuel_type, max_rate, and search
+    bikes = client.get("/api/vehicles?vehicle_type=bike&fuel_type=electric&max_rate=30").get_json()["vehicles"]
+    assert len(bikes) == 1
+    assert bikes[0]["brand"] == "Ather"
+
+    # Sort price_asc puts Ather ($22) before Camry ($85)
+    sorted_asc = client.get("/api/vehicles?sort=price_asc").get_json()["vehicles"]
+    assert [v["vehicle_id"] for v in sorted_asc] == [3, 1]
+
+    # Book Camry for d1..d2 and verify date-availability filter excludes Camry
+    d1 = (date.today() + timedelta(days=5)).isoformat()
+    d2 = (date.today() + timedelta(days=7)).isoformat()
+    client.post("/login", json={"email": "aarav@example.com", "password": "Customer@123"})
+    assert client.post(
+        "/api/bookings",
+        json={"vehicle_id": 1, "start_date": d1, "end_date": d2, "payment_method": "card"},
+    ).status_code == 201
+
+    avail_list = client.get(f"/api/vehicles?start_date={d1}&end_date={d2}").get_json()["vehicles"]
+    assert [v["vehicle_id"] for v in avail_list] == [3]
+
+
+def test_payment_verification_and_return_workflow_edge_cases(client, app_and_state):
+    _, state = app_and_state
+    d1 = (date.today() + timedelta(days=2)).isoformat()
+    d2 = (date.today() + timedelta(days=3)).isoformat()
+    too_early = (date.today() + timedelta(days=1)).isoformat() + "T10:00"
+
+    # Customer books with card (paid)
+    client.post("/login", json={"email": "aarav@example.com", "password": "Customer@123"})
+    b1 = client.post(
+        "/api/bookings",
+        json={"vehicle_id": 1, "start_date": d1, "end_date": d2, "payment_method": "card"},
+    ).get_json()["booking"]["booking_id"]
+
+    # Admin marks payment failed -> booking cannot be approved
+    client.post("/login", json={"email": "admin@velorent.com", "password": "Admin@123"})
+    assert client.patch("/api/admin/payments/1", json={"payment_status": "failed"}).status_code == 200
+    fail_app = client.post(f"/api/admin/bookings/{b1}/action", json={"action": "approve"})
+    assert fail_app.status_code == 409
+
+    # Restore payment to paid -> approve succeeds -> cannot activate if marked pending on online payment
+    assert client.patch("/api/admin/payments/1", json={"payment_status": "paid"}).status_code == 200
+    assert client.post(f"/api/admin/bookings/{b1}/action", json={"action": "approve"}).status_code == 200
+    assert client.patch("/api/admin/payments/1", json={"payment_status": "pending"}).status_code == 200
+    assert client.post(f"/api/admin/bookings/{b1}/action", json={"action": "activate"}).status_code == 409
+
+    # Mark paid again -> activate succeeds
+    assert client.patch("/api/admin/payments/1", json={"payment_status": "paid"}).status_code == 200
+    assert client.post(f"/api/admin/bookings/{b1}/action", json={"action": "activate"}).status_code == 200
+
+    # Return date earlier than start_date rejected with 400
+    early_ret = client.post(
+        f"/api/admin/returns/{b1}",
+        json={"actual_return_date": too_early, "fuel_level": "full", "vehicle_condition": "good"},
+    )
+    assert early_ret.status_code == 400
+
+    # Valid return succeeds, and duplicate return rejected with 409
+    ok_ret = client.post(
+        f"/api/admin/returns/{b1}",
+        json={"actual_return_date": f"{d2}T15:00", "fuel_level": "full", "vehicle_condition": "good"},
+    )
+    assert ok_ret.status_code == 201
+    dup_ret = client.post(
+        f"/api/admin/returns/{b1}",
+        json={"actual_return_date": f"{d2}T16:00", "fuel_level": "full", "vehicle_condition": "good"},
+    )
+    assert dup_ret.status_code == 409
+
+    # Invalid status filters on admin endpoints return 400
+    assert client.get("/api/admin/bookings?status=bogus").status_code == 400
+    assert client.get("/api/admin/payments?status=bogus").status_code == 400
+    assert client.get("/api/admin/vehicles?status=bogus").status_code == 400
+
+
+def test_database_transaction_rollback_on_mid_flight_error(app_and_state, monkeypatch):
+    app_obj, state = app_and_state
+    client = app_obj.test_client()
+    d1 = (date.today() + timedelta(days=2)).isoformat()
+    d2 = (date.today() + timedelta(days=3)).isoformat()
+
+    client.post("/login", json={"email": "aarav@example.com", "password": "Customer@123"})
+
+    original_execute = FakeCursor.execute
+
+    def failing_payment_insert(self, sql, params=()):
+        if sql.strip().lower().startswith("insert into payments"):
+            raise RuntimeError("Simulated payment insert failure")
+        return original_execute(self, sql, params)
+
+    monkeypatch.setattr(FakeCursor, "execute", failing_payment_insert)
+
+    with pytest.raises(RuntimeError):
+        client.post(
+            "/api/bookings",
+            json={"vehicle_id": 1, "start_date": d1, "end_date": d2, "payment_method": "card"},
+        )
+
+    # Transaction rollback must restore state so no orphaned booking exists
+    assert len(state.bookings) == 0
+    assert len(state.payments) == 0
+
+
+def test_all_routes_templates_and_frontend_assets(app_and_state):
+    from pathlib import Path
+    import re
+
+    app_obj, _ = app_and_state
+    client = app_obj.test_client()
+
+    # 1. Verify 404 and 405 handlers
+    assert client.get("/non-existent-route").status_code == 404
+    assert client.get("/api/non-existent").status_code == 404
+    assert client.delete("/api/vehicles").status_code == 405
+
+    # 2. Verify every url_for(...) in templates resolves to a registered Flask endpoint
+    root_dir = Path(__file__).resolve().parent.parent
+    registered_endpoints = {rule.endpoint for rule in app_obj.url_map.iter_rules()}
+    url_for_re = re.compile(r"""url_for\(\s*['"]([^'"]+)['"]""")
+
+    for tpl in (root_dir / "templates").rglob("*.html"):
+        text = tpl.read_text(encoding="utf-8")
+        for endpoint in url_for_re.findall(text):
+            assert endpoint in registered_endpoints, f"Broken url_for('{endpoint}') in {tpl}"
+
+    # 3. Verify every document.getElementById(...) in static/js/*.js exists in templates
+    all_template_html = "\n".join(
+        p.read_text(encoding="utf-8") for p in (root_dir / "templates").rglob("*.html")
+    )
+    get_id_re = re.compile(r"""getElementById\(\s*['"]([^'"]+)['"]\s*\)""")
+    for js_file in (root_dir / "static" / "js").glob("*.js"):
+        js_text = js_file.read_text(encoding="utf-8")
+        for dom_id in get_id_re.findall(js_text):
+            assert (
+                f'id="{dom_id}"' in all_template_html or f"id='{dom_id}'" in all_template_html
+            ), f"Missing DOM id '{dom_id}' referenced by {js_file.name}"
+
+        # Basic delimiter balance check for JS files (ignoring strings/comments)
+        assert js_text.count("{") == js_text.count("}"), f"Unbalanced braces in {js_file.name}"
+        assert js_text.count("(") == js_text.count(")"), f"Unbalanced parentheses in {js_file.name}"
+
+
+def test_customer_ownership_and_cancellation_guards(client, app_and_state):
+    _, state = app_and_state
+    d1 = (date.today() + timedelta(days=2)).isoformat()
+    d2 = (date.today() + timedelta(days=3)).isoformat()
+
+    # Register a second customer
+    reg = client.post(
+        "/register",
+        json={
+            "full_name": "Maya Nair",
+            "email": "maya@example.com",
+            "phone": "+91-9876501234",
+            "password": "Password123!",
+            "confirm_password": "Password123!",
+        },
+    )
+    assert reg.status_code == 201
+
+    # Aarav logs in and creates booking
+    client.post("/login", json={"email": "aarav@example.com", "password": "Customer@123"})
+    bid = client.post(
+        "/api/bookings",
+        json={"vehicle_id": 1, "start_date": d1, "end_date": d2, "payment_method": "card"},
+    ).get_json()["booking"]["booking_id"]
+
+    # Maya cannot view or cancel Aarav's booking
+    client.post("/login", json={"email": "maya@example.com", "password": "Password123!"})
+    assert client.get(f"/api/bookings/{bid}").status_code == 403
+    assert client.post(f"/api/bookings/{bid}/cancel", json={"reason": "Unauthorized"}).status_code == 403
+
+    # Admin activates booking -> Aarav cannot cancel an active booking
+    client.post("/login", json={"email": "admin@velorent.com", "password": "Admin@123"})
+    assert client.post(f"/api/admin/bookings/{bid}/action", json={"action": "approve"}).status_code == 200
+    assert client.post(f"/api/admin/bookings/{bid}/action", json={"action": "activate"}).status_code == 200
+
+    client.post("/login", json={"email": "aarav@example.com", "password": "Customer@123"})
+    assert client.post(f"/api/bookings/{bid}/cancel", json={"reason": "Too late"}).status_code == 409
+
+
 

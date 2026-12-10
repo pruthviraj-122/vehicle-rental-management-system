@@ -16,10 +16,53 @@ document.addEventListener("DOMContentLoaded", () => {
   const vehicleStatusFilter = document.getElementById("adminVehicleStatusFilter");
   const resetVehicleFiltersBtn = document.getElementById("resetAdminVehicleFilters");
   const categorySummary = document.getElementById("adminCategorySummary");
+  const loadingBar = document.getElementById("adminLoadingBar");
+  const refreshAdminBtn = document.getElementById("refreshAdminBtn");
 
   if (!bookingsBody || !vehiclesBody) return;
 
   let cachedVehicles = [];
+  let pendingAdminAction = null;
+  let searchDebounceTimer = null;
+
+  function openAdminActionModal({ title, message, showReason = false, defaultReason = "", confirmLabel = "Confirm", confirmClass = "btn-danger", onConfirm }) {
+    const titleEl = document.getElementById("adminActionModalTitle");
+    const msgEl = document.getElementById("adminActionMessage");
+    const reasonGroup = document.getElementById("adminActionReasonGroup");
+    const reasonInput = document.getElementById("adminActionReason");
+    const confirmBtn = document.getElementById("adminActionConfirmBtn");
+
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (reasonGroup) reasonGroup.style.display = showReason ? "block" : "none";
+    if (reasonInput) reasonInput.value = defaultReason;
+    if (confirmBtn) {
+      confirmBtn.textContent = confirmLabel;
+      confirmBtn.className = `btn ${confirmClass}`;
+      confirmBtn.dataset.originalText = confirmLabel;
+    }
+    pendingAdminAction = onConfirm;
+    openModal("adminActionModal");
+  }
+
+  const adminActionForm = document.getElementById("adminActionForm");
+  if (adminActionForm) {
+    adminActionForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!pendingAdminAction) return;
+      const confirmBtn = document.getElementById("adminActionConfirmBtn");
+      const reasonInput = document.getElementById("adminActionReason");
+      const reasonVal = reasonInput ? reasonInput.value : "";
+      setButtonLoading(confirmBtn, true, "Processing...");
+      try {
+        await pendingAdminAction(reasonVal);
+        closeModal("adminActionModal");
+        pendingAdminAction = null;
+      } finally {
+        setButtonLoading(confirmBtn, false);
+      }
+    });
+  }
 
   async function loadStats() {
     try {
@@ -200,7 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <td>${escapeHtml(r.customer_name)}</td>
             <td>${escapeHtml(r.brand)} ${escapeHtml(r.model)}</td>
             <td>${escapeHtml(r.actual_return_date)}</td>
-            <td style="text-transform:capitalize;">${escapeHtml(r.vehicle_condition.replace("_", " "))} &bull; Fuel: ${escapeHtml(r.fuel_level.replace("_", " "))}</td>
+            <td style="text-transform:capitalize;">${escapeHtml(String(r.vehicle_condition || "").replaceAll("_", " "))} &bull; Fuel: ${escapeHtml(String(r.fuel_level || "").replaceAll("_", " "))}</td>
             <td>${formatMoney(Number(r.late_fee || 0) + Number(r.damage_fee || 0))} <small style="color:var(--text-subtle);">(${formatMoney(r.late_fee)} late)</small></td>
             <td>${escapeHtml(r.processed_by_name)}</td>
           </tr>
@@ -288,7 +331,18 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function refreshAll() {
-    await Promise.all([loadStats(), loadCategories(), loadBookings(), loadVehicles(), loadReturns(), loadPayments(), loadCustomers()]);
+    if (loadingBar) loadingBar.style.display = "inline-flex";
+    setButtonLoading(refreshAdminBtn, true, "Refreshing...");
+    try {
+      await Promise.all([loadStats(), loadCategories(), loadBookings(), loadVehicles(), loadReturns(), loadPayments(), loadCustomers()]);
+    } finally {
+      if (loadingBar) loadingBar.style.display = "none";
+      setButtonLoading(refreshAdminBtn, false);
+    }
+  }
+
+  if (refreshAdminBtn) {
+    refreshAdminBtn.addEventListener("click", refreshAll);
   }
 
   // Late fee preview helper
@@ -365,20 +419,40 @@ document.addEventListener("DOMContentLoaded", () => {
     if (actionBtn) {
       const id = actionBtn.dataset.id;
       const action = actionBtn.dataset.action;
-      let reason;
       if (action === "reject") {
-        reason = window.prompt("Optional rejection reason:", "Vehicle unavailable / verification failed");
-        if (reason === null) return;
+        openAdminActionModal({
+          title: `Reject Booking #${id}`,
+          message: "Rejecting a paid booking automatically triggers a refund.",
+          showReason: true,
+          defaultReason: "Vehicle unavailable / verification failed",
+          confirmLabel: "Reject Booking",
+          confirmClass: "btn-danger",
+          onConfirm: async (reason) => {
+            try {
+              await apiRequest(`/api/admin/bookings/${id}/action`, {
+                method: "POST",
+                body: JSON.stringify({ action: "reject", reason }),
+              });
+              showToast(`Booking #${id} rejected.`, "success");
+              refreshAll();
+            } catch (err) {
+              showToast(err.message, "error");
+            }
+          },
+        });
+        return;
       }
+      setButtonLoading(actionBtn, true, "Updating...");
       try {
         await apiRequest(`/api/admin/bookings/${id}/action`, {
           method: "POST",
-          body: JSON.stringify({ action, reason }),
+          body: JSON.stringify({ action }),
         });
         showToast(`Booking #${id} updated (${action}).`, "success");
         refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+        setButtonLoading(actionBtn, false);
       }
       return;
     }
@@ -386,16 +460,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const cancelBtn = e.target.closest(".js-admin-cancel");
     if (cancelBtn) {
       const id = cancelBtn.dataset.id;
-      try {
-        await apiRequest(`/api/admin/bookings/${id}/cancel`, {
-          method: "POST",
-          body: JSON.stringify({ reason: "Cancelled by administrator" }),
-        });
-        showToast(`Booking #${id} cancelled.`, "success");
-        refreshAll();
-      } catch (err) {
-        showToast(err.message, "error");
-      }
+      openAdminActionModal({
+        title: `Cancel Booking #${id}`,
+        message: "Are you sure you want to cancel this confirmed booking? Paid bookings will be refunded.",
+        showReason: true,
+        defaultReason: "Cancelled by administrator",
+        confirmLabel: "Cancel Booking",
+        confirmClass: "btn-danger",
+        onConfirm: async (reason) => {
+          try {
+            await apiRequest(`/api/admin/bookings/${id}/cancel`, {
+              method: "POST",
+              body: JSON.stringify({ reason: reason || "Cancelled by administrator" }),
+            });
+            showToast(`Booking #${id} cancelled.`, "success");
+            refreshAll();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        },
+      });
       return;
     }
 
@@ -424,7 +508,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (el) el.addEventListener("change", loadVehicles);
   });
   if (vehicleSearch) {
-    vehicleSearch.addEventListener("input", loadVehicles);
+    vehicleSearch.addEventListener("input", () => {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(loadVehicles, 250);
+    });
   }
   if (resetVehicleFiltersBtn) {
     resetVehicleFiltersBtn.addEventListener("click", () => {
@@ -439,6 +526,15 @@ document.addEventListener("DOMContentLoaded", () => {
   // Vehicle modal & CRUD
   const openAddVehicleBtn = document.getElementById("openAddVehicleBtn");
   const vehicleForm = document.getElementById("vehicleForm");
+  const vTypeSelect = document.getElementById("vType");
+
+  if (vTypeSelect) {
+    vTypeSelect.addEventListener("change", () => {
+      if (!document.getElementById("vehicleId").value) {
+        document.getElementById("vSeats").value = vTypeSelect.value === "bike" ? "2" : "5";
+      }
+    });
+  }
 
   if (openAddVehicleBtn) {
     openAddVehicleBtn.addEventListener("click", () => {
@@ -498,20 +594,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const delBtn = e.target.closest(".js-delete-vehicle");
     if (delBtn) {
       const id = Number(delBtn.dataset.id);
-      if (!window.confirm(`Delete vehicle #${id}?`)) return;
-      try {
-        await apiRequest(`/api/admin/vehicles/${id}`, { method: "DELETE" });
-        showToast(`Vehicle #${id} deleted.`, "success");
-        refreshAll();
-      } catch (err) {
-        showToast(err.message, "error");
-      }
+      openAdminActionModal({
+        title: `Delete Vehicle #${id}`,
+        message: "This permanently removes the vehicle if it has no associated bookings.",
+        showReason: false,
+        confirmLabel: "Delete Vehicle",
+        confirmClass: "btn-danger",
+        onConfirm: async () => {
+          try {
+            await apiRequest(`/api/admin/vehicles/${id}`, { method: "DELETE" });
+            showToast(`Vehicle #${id} deleted.`, "success");
+            refreshAll();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        },
+      });
     }
   });
 
   if (vehicleForm) {
     vehicleForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const saveBtn = document.getElementById("vehicleSaveBtn");
       const id = document.getElementById("vehicleId").value;
       const payload = {
         vehicle_type: document.getElementById("vType").value,
@@ -529,6 +634,7 @@ document.addEventListener("DOMContentLoaded", () => {
         image_url: document.getElementById("vImageUrl").value,
         description: document.getElementById("vDescription").value,
       };
+      setButtonLoading(saveBtn, true, "Saving...");
       try {
         if (id) {
           await apiRequest(`/api/admin/vehicles/${id}`, {
@@ -547,6 +653,8 @@ document.addEventListener("DOMContentLoaded", () => {
         refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        setButtonLoading(saveBtn, false);
       }
     });
   }
@@ -556,6 +664,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (returnForm) {
     returnForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const submitBtn = document.getElementById("returnSubmitBtn");
       const bookingId = document.getElementById("returnBookingId").value;
       const payload = {
         actual_return_date: document.getElementById("retDate").value,
@@ -566,6 +675,7 @@ document.addEventListener("DOMContentLoaded", () => {
         damage_fee: document.getElementById("retDamageFee").value || "0.00",
         remarks: document.getElementById("retRemarks").value,
       };
+      setButtonLoading(submitBtn, true, "Completing...");
       try {
         await apiRequest(`/api/admin/returns/${bookingId}`, {
           method: "POST",
@@ -576,6 +686,8 @@ document.addEventListener("DOMContentLoaded", () => {
         refreshAll();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        setButtonLoading(submitBtn, false);
       }
     });
   }

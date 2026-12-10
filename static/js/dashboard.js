@@ -190,6 +190,8 @@ document.addEventListener("DOMContentLoaded", () => {
       e.preventDefault();
       const bookingId = document.getElementById("cancelBookingId").value;
       const reason = document.getElementById("cancelReason").value;
+      const submitBtn = document.getElementById("cancelSubmitBtn");
+      setButtonLoading(submitBtn, true, "Cancelling...");
       try {
         await apiRequest(`/api/bookings/${bookingId}/cancel`, {
           method: "POST",
@@ -200,6 +202,8 @@ document.addEventListener("DOMContentLoaded", () => {
         await Promise.all([loadBookings(), loadPayments()]);
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        setButtonLoading(submitBtn, false);
       }
     });
   }
@@ -210,6 +214,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const bookingId = Number(document.getElementById("reviewBookingId").value);
       const rating = Number(document.getElementById("reviewRating").value);
       const comment = document.getElementById("reviewComment").value;
+      const submitBtn = document.getElementById("reviewSubmitBtn");
+      setButtonLoading(submitBtn, true, "Submitting...");
       try {
         await apiRequest("/api/reviews", {
           method: "POST",
@@ -220,6 +226,8 @@ document.addEventListener("DOMContentLoaded", () => {
         await loadBookings();
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        setButtonLoading(submitBtn, false);
       }
     });
   }

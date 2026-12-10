@@ -69,6 +69,7 @@
 
       <form id="bookingForm"
             data-vehicle-id="{{ vehicle.vehicle_id }}"
+            data-vehicle-status="{{ vehicle.status }}"
             data-daily-rate="{{ vehicle.daily_rate }}"
             data-deposit="{{ vehicle.security_deposit }}"
             data-logged-in="{{ 'true' if current_user else 'false' }}">

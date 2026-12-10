@@ -7,6 +7,7 @@
     <p style="color:var(--text-muted); margin:0 0 1.4rem;">Register once to book cars and bikes seamlessly.</p>
 
     <form method="POST" action="{{ url_for('auth.register_submit') }}" id="registerForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label for="full_name">Full Name *</label>
         <input id="full_name" name="full_name" type="text" value="{{ (form_data or {}).get('full_name', '') }}" required maxlength="100" placeholder="Aarav Sharma">

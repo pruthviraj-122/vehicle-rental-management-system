@@ -7,7 +7,14 @@
       <h1>Admin Operations Dashboard</h1>
       <p style="margin:0.25rem 0 0; color:var(--text-muted);">Manage fleet vehicles, categories, customer accounts, bookings, payments, and return inspections.</p>
     </div>
-    <button class="btn btn-primary" id="openAddVehicleBtn" type="button">+ Add New Vehicle</button>
+    <div style="display:flex; gap:0.65rem; align-items:center; flex-wrap:wrap;">
+      <span id="adminLoadingBar" class="loading-pill" style="display:none;" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Syncing...</span>
+      </span>
+      <button class="btn btn-secondary" id="refreshAdminBtn" type="button">Refresh Data</button>
+      <button class="btn btn-primary" id="openAddVehicleBtn" type="button">+ Add New Vehicle</button>
+    </div>
   </div>
 
   <!-- 6 Core KPI Cards -->
@@ -235,11 +242,11 @@
 </div>
 
 <!-- Vehicle Add/Edit Modal -->
-<div class="modal-backdrop" id="vehicleModal">
+<div class="modal-backdrop" id="vehicleModal" role="dialog" aria-modal="true" aria-labelledby="vehicleModalTitle">
   <div class="modal-dialog">
     <div class="modal-header">
       <h3 id="vehicleModalTitle">Add Vehicle</h3>
-      <button class="modal-close" type="button" data-close-modal="vehicleModal">&times;</button>
+      <button class="modal-close" type="button" data-close-modal="vehicleModal" aria-label="Close vehicle modal">&times;</button>
     </div>
     <form id="vehicleForm">
       <input type="hidden" id="vehicleId">
@@ -339,40 +346,40 @@
       </div>
       <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
         <button class="btn btn-secondary" type="button" data-close-modal="vehicleModal">Cancel</button>
-        <button class="btn btn-primary" type="submit">Save Vehicle</button>
+        <button class="btn btn-primary" id="vehicleSaveBtn" type="submit">Save Vehicle</button>
       </div>
     </form>
   </div>
 </div>
 
 <!-- Booking Details Modal -->
-<div class="modal-backdrop" id="bookingDetailsModal">
+<div class="modal-backdrop" id="bookingDetailsModal" role="dialog" aria-modal="true" aria-labelledby="bookingDetailsTitle">
   <div class="modal-dialog">
     <div class="modal-header">
       <h3 id="bookingDetailsTitle">Booking Details</h3>
-      <button class="modal-close" type="button" data-close-modal="bookingDetailsModal">&times;</button>
+      <button class="modal-close" type="button" data-close-modal="bookingDetailsModal" aria-label="Close booking details modal">&times;</button>
     </div>
     <div id="bookingDetailsBody">Loading...</div>
   </div>
 </div>
 
 <!-- Customer Booking History Modal -->
-<div class="modal-backdrop" id="customerBookingsModal">
+<div class="modal-backdrop" id="customerBookingsModal" role="dialog" aria-modal="true" aria-labelledby="customerBookingsTitle">
   <div class="modal-dialog" style="max-width:720px;">
     <div class="modal-header">
       <h3 id="customerBookingsTitle">Customer Booking History</h3>
-      <button class="modal-close" type="button" data-close-modal="customerBookingsModal">&times;</button>
+      <button class="modal-close" type="button" data-close-modal="customerBookingsModal" aria-label="Close customer history modal">&times;</button>
     </div>
     <div id="customerBookingsModalBody">Loading...</div>
   </div>
 </div>
 
 <!-- Process Return Modal -->
-<div class="modal-backdrop" id="returnModal">
+<div class="modal-backdrop" id="returnModal" role="dialog" aria-modal="true" aria-labelledby="returnModalTitle">
   <div class="modal-dialog">
     <div class="modal-header">
-      <h3>Process Vehicle Return</h3>
-      <button class="modal-close" type="button" data-close-modal="returnModal">&times;</button>
+      <h3 id="returnModalTitle">Process Vehicle Return</h3>
+      <button class="modal-close" type="button" data-close-modal="returnModal" aria-label="Close return modal">&times;</button>
     </div>
     <form id="returnForm">
       <input type="hidden" id="returnBookingId">
@@ -425,7 +432,28 @@
       </div>
       <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
         <button class="btn btn-secondary" type="button" data-close-modal="returnModal">Cancel</button>
-        <button class="btn btn-success" type="submit">Complete Return</button>
+        <button class="btn btn-success" id="returnSubmitBtn" type="submit">Complete Return</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Admin Action Confirmation / Rejection Modal -->
+<div class="modal-backdrop" id="adminActionModal" role="dialog" aria-modal="true" aria-labelledby="adminActionModalTitle">
+  <div class="modal-dialog" style="max-width:460px;">
+    <div class="modal-header">
+      <h3 id="adminActionModalTitle">Confirm Action</h3>
+      <button class="modal-close" type="button" data-close-modal="adminActionModal" aria-label="Close confirmation modal">&times;</button>
+    </div>
+    <form id="adminActionForm">
+      <p id="adminActionMessage" style="color:var(--text-muted); margin-top:0;"></p>
+      <div class="form-group" id="adminActionReasonGroup" style="display:none;">
+        <label for="adminActionReason">Reason</label>
+        <input id="adminActionReason" type="text" maxlength="255" placeholder="Enter reason...">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button class="btn btn-secondary" type="button" data-close-modal="adminActionModal">Cancel</button>
+        <button class="btn btn-danger" id="adminActionConfirmBtn" type="submit">Confirm</button>
       </div>
     </form>
   </div>

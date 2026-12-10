@@ -133,7 +133,9 @@ def parse_decimal(value, field_label, min_val=Decimal("0.00"), max_val=Decimal("
 
 
 def parse_int(value, field_label, min_val=0, max_val=9999999, required=True):
-    """Parse and range-check an integer value."""
+    """Parse and range-check an integer value (rejecting booleans)."""
+    if isinstance(value, bool):
+        raise ValidationError(f"{field_label} must be a whole number.")
     if value is None or str(value).strip() == "":
         if not required:
             return None
@@ -145,6 +147,22 @@ def parse_int(value, field_label, min_val=0, max_val=9999999, required=True):
     if num < min_val or num > max_val:
         raise ValidationError(f"{field_label} must be between {min_val} and {max_val}.")
     return num
+
+
+def parse_bool(value, default=False):
+    """Parse boolean values safely from native bools or form/JSON strings."""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    cleaned = str(value).strip().lower()
+    if cleaned in ("true", "1", "yes", "on"):
+        return True
+    if cleaned in ("false", "0", "no", "off", ""):
+        return False
+    raise ValidationError(f"Invalid boolean value: {value}")
 
 
 def validate_vehicle_payload(data):
@@ -169,6 +187,8 @@ def validate_vehicle_payload(data):
     image_url = (data.get("image_url") or "").strip() or default_img
     if len(image_url) > 255:
         raise ValidationError("Image URL must be at most 255 characters.")
+    if image_url.startswith("//") or image_url.startswith("/\\") or any(ch.isspace() for ch in image_url):
+        raise ValidationError("Image URL cannot contain spaces or protocol-relative paths.")
     if not (image_url.startswith("/") or image_url.startswith("http://") or image_url.startswith("https://")):
         raise ValidationError("Image URL must start with /, http://, or https://.")
 

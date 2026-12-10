@@ -1,13 +1,15 @@
 """MySQL 8 connection pooling and transaction management."""
 
 from contextlib import contextmanager
-from decimal import Decimal
 from datetime import date, datetime
+from decimal import Decimal
+import logging
 from flask import current_app, g
 import mysql.connector
 from mysql.connector import pooling
 
 
+logger = logging.getLogger(__name__)
 _pool = None
 
 
@@ -65,8 +67,8 @@ def close_db(exception=None):
     if conn is not None:
         try:
             conn.close()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Error closing request DB connection: %s", exc)
 
 
 @contextmanager
@@ -85,8 +87,8 @@ def db_transaction(dictionary=True):
     except Exception:
         try:
             conn.rollback()
-        except Exception:
-            pass
+        except Exception as rb_exc:
+            logger.warning("Failed to rollback transaction cleanly: %s", rb_exc)
         raise
     finally:
         try:
@@ -94,8 +96,16 @@ def db_transaction(dictionary=True):
         finally:
             try:
                 conn.close()
-            except Exception:
-                pass
+            except Exception as close_exc:
+                logger.debug("Error closing transaction connection: %s", close_exc)
+
+
+def _refresh_read_snapshot(conn):
+    """End read-only transaction snapshot so subsequent reads see latest committed data."""
+    try:
+        conn.commit()
+    except Exception as exc:
+        logger.debug("Read snapshot refresh skipped: %s", exc)
 
 
 def query_all(sql, params=None):
@@ -104,7 +114,9 @@ def query_all(sql, params=None):
     cursor = conn.cursor(dictionary=True)
     try:
         cursor.execute(sql, params or ())
-        return cursor.fetchall()
+        rows = cursor.fetchall()
+        _refresh_read_snapshot(conn)
+        return rows
     finally:
         cursor.close()
 
@@ -115,7 +127,9 @@ def query_one(sql, params=None):
     cursor = conn.cursor(dictionary=True)
     try:
         cursor.execute(sql, params or ())
-        return cursor.fetchone()
+        row = cursor.fetchone()
+        _refresh_read_snapshot(conn)
+        return row
     finally:
         cursor.close()
 

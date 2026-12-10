@@ -6,11 +6,20 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+INSECURE_SECRET_PLACEHOLDERS = {
+    "",
+    "change-this-to-a-strong-random-secret-key",
+    "dev-velorent-change-in-production",
+    "secret",
+    "dev",
+}
+
 
 class Config:
     """Base configuration for VeloRent Vehicle Rental Management System."""
 
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-velorent-change-in-production")
+    SECRET_KEY = os.getenv("SECRET_KEY")
+    CSRF_ENABLED = True
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
@@ -24,9 +33,22 @@ class Config:
     DB_POOL_NAME = os.getenv("DB_POOL_NAME", "velorent_pool")
     DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "10"))
 
+    @staticmethod
+    def validate_security(config_mapping):
+        """Ensure a strong environment-provided SECRET_KEY is configured outside testing."""
+        if config_mapping.get("TESTING"):
+            return
+        secret = (config_mapping.get("SECRET_KEY") or "").strip()
+        if not secret or secret.lower() in INSECURE_SECRET_PLACEHOLDERS or len(secret) < 16:
+            raise RuntimeError(
+                "SECRET_KEY environment variable must be set to a strong random value "
+                "(at least 16 characters) when not running in TESTING mode."
+            )
+
 
 class TestingConfig(Config):
     """Configuration used during automated tests."""
 
     TESTING = True
-    SECRET_KEY = "test-secret-key"
+    CSRF_ENABLED = False
+    SECRET_KEY = "test-secret-key-for-automated-suite"

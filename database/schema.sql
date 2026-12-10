@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS users (
     UNIQUE KEY uq_users_driver_license (driver_license_no),
     KEY idx_users_role_status (role, status),
     CONSTRAINT chk_users_full_name CHECK (CHAR_LENGTH(TRIM(full_name)) >= 2),
-    CONSTRAINT chk_users_email CHECK (email LIKE '%@%.%')
+    CONSTRAINT chk_users_email CHECK (email LIKE '%@%.%'),
+    CONSTRAINT chk_users_driver_license CHECK (driver_license_no IS NULL OR CHAR_LENGTH(TRIM(driver_license_no)) >= 3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Vehicles table (cars and bikes)
@@ -78,6 +79,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (booking_id),
     KEY idx_bookings_user_created (user_id, created_at),
+    KEY idx_bookings_user_status (user_id, booking_status),
     KEY idx_bookings_vehicle_dates (vehicle_id, booking_status, start_date, end_date),
     KEY idx_bookings_dates (start_date, end_date),
     KEY idx_bookings_status (booking_status),
@@ -90,7 +92,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     CONSTRAINT chk_bookings_dates CHECK (end_date >= start_date),
     CONSTRAINT chk_bookings_days CHECK (total_days >= 1),
     CONSTRAINT chk_bookings_rate CHECK (daily_rate_snapshot > 0),
-    CONSTRAINT chk_bookings_total CHECK (total_amount >= 0)
+    CONSTRAINT chk_bookings_total CHECK (total_amount >= 0),
+    CONSTRAINT chk_bookings_pickup CHECK (CHAR_LENGTH(TRIM(pickup_location)) >= 2)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 4. Payments table
@@ -108,6 +111,7 @@ CREATE TABLE IF NOT EXISTS payments (
     PRIMARY KEY (payment_id),
     UNIQUE KEY uq_payments_tx_ref (transaction_ref),
     KEY idx_payments_booking (booking_id),
+    KEY idx_payments_booking_status (booking_id, payment_status),
     KEY idx_payments_user (user_id),
     KEY idx_payments_status (payment_status),
     KEY idx_payments_paid_at (paid_at),
@@ -117,7 +121,7 @@ CREATE TABLE IF NOT EXISTS payments (
     CONSTRAINT fk_payments_user
         FOREIGN KEY (user_id) REFERENCES users (user_id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT chk_payments_amount CHECK (amount >= 0)
+    CONSTRAINT chk_payments_amount CHECK (amount > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 5. Returns table (backticked because RETURNS is a reserved keyword in MySQL 8)

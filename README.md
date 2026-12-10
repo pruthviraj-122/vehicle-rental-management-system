@@ -6,47 +6,109 @@ A full-stack web-based Vehicle Rental Management System built with **Python Flas
 
 ## Features
 
-### Customer Module
-- Secure customer registration and login (Flask sessions + Werkzeug scrypt password hashing).
-- Browse cars and bikes with search, fuel type, transmission, sorting, and live date-availability filtering.
-- View detailed vehicle specifications, security deposit, daily rate, and verified customer reviews.
-- Live rental duration & total price calculation with frontend and backend date validation.
-- Transactional vehicle booking that prevents overlapping reservations and blocks vehicles under `maintenance` or `inactive`.
-- Customer dashboard to track booking history, cancel eligible bookings (`pending` / `confirmed`), view payment records, and submit reviews after completed rentals.
+### Customer Portal
+- Secure customer registration and login (Flask sessions, Werkzeug `scrypt` password hashing, CSRF-protected forms, and active-account verification).
+- Browse separate **Cars** and **Bikes & Scooters** fleets with keyword search, fuel type, transmission, maximum daily rate, sorting, and live date-availability filtering.
+- View detailed vehicle specifications, refundable security deposit, daily rate, and verified customer reviews.
+- Live rental duration & total price calculation with past-date rejection, loading indicators, and inline availability checks.
+- Transactional vehicle booking (`SELECT ... FOR UPDATE` row locking) that prevents overlapping reservations and blocks vehicles in `maintenance` or `inactive` status.
+- Customer dashboard, booking history, and payment history pages with cancellation (auto-refunds paid bookings), status filtering, and post-completion vehicle ratings.
 
-### Admin Module
-- Role-protected administrator login and dashboard (`/admin`).
-- Real-time KPIs: paid/pending/refunded revenue, booking status counts, fleet status, customer counts, and top-performing vehicles.
-- Full vehicle CRUD (Add, Edit, Delete with referential-integrity protection).
-- Booking management: approve, reject (auto-refunds paid bookings), mark active/picked up, and cancel.
-- Return inspection workflow: record return timestamp, odometer, fuel level, condition, late/damage fees, and automatically mark major-damage vehicles for maintenance.
-- Payment management (update status between `pending`, `paid`, `refunded`, `failed`) and customer account activation/deactivation.
+### Admin Console
+- Role-protected administrator dashboard (`/admin`) with real-time KPIs: paid/pending/refunded revenue, booking status counts, fleet breakdown, customer counts, and top-performing vehicles.
+- Full vehicle & category management (Add, Edit, Activate/Deactivate, Delete with referential-integrity protection, debounced search).
+- Booking lifecycle management: approve (with payment verification), reject (auto-refunds paid bookings via in-page confirmation modal), mark active/picked up, and cancel.
+- Return inspection workflow: record return timestamp, odometer reading, fuel level, condition, automatic late-fee calculation (`1.25x` daily rate per overdue day), damage fees, and automatic `major_damage` -> `maintenance` status updates.
+- Payment management (`pending`, `paid`, `refunded`, `failed`) and customer account activation/deactivation with per-customer booking history inspection.
 
 ---
 
-## Project Structure
+## Features & Screenshots
+
+| Screen | Route | Highlights |
+| --- | --- | --- |
+| **Fleet Catalog & Date Search** | `/` | Hero availability search, separate Cars & Bikes sections, multi-criteria filters, loading indicators, and deposit/daily rate cards. |
+| **Vehicle Detail & Booking** | `/vehicles/<id>` | Full spec sheet, verified reviews, sticky booking form with live availability check and inclusive-day price breakdown. |
+| **Customer Dashboard & History** | `/dashboard`, `/bookings`, `/payments` | KPI summary cards, booking cancellation modal, review modal, and payment transaction ledger. |
+| **Admin Operations Dashboard** | `/admin` | 6 KPI cards, tabbed management (Bookings, Vehicles, Returns, Payments, Customers, Fleet Statistics), and in-page action modals. |
+
+> _Note: Capture and place live UI screenshots under `docs/screenshots/` (for example `catalog.png`, `vehicle-detail.png`, `customer-dashboard.png`, `admin-dashboard.png`) if hosting visual previews in GitHub._
+
+---
+
+## Project Architecture
+
+VeloRent follows a clean layered architecture separating HTTP routing, input validation, business transactions, and database persistence:
+
+```text
+Browser (HTML5 / CSS3 / Vanilla JS)
+        │  HTTP / JSON + X-CSRF-Token
+        ▼
+Flask App Factory (app/__init__.py)
+  ├─ Security & Error Middleware (CSRF, headers, 400/404/405/500/503 handlers)
+  └─ Blueprints (app/routes/)
+       ├─ main_routes.py       (Public catalog, vehicle detail, customer pages)
+       ├─ auth_routes.py       (Login, register, logout, /api/auth/me)
+       ├─ customer_routes.py   (Vehicle search/availability, bookings, payments, reviews APIs)
+       └─ admin_routes.py      (Protected admin KPIs, CRUD, returns, payments, customers APIs)
+        │
+        ▼
+Validation & Auth Layer (app/validators.py, app/auth.py)
+        │
+        ▼
+Domain Services (app/services/)
+  ├─ vehicle_service.py   ├─ booking_service.py   ├─ payment_service.py
+  ├─ return_service.py    ├─ review_service.py    └─ admin_service.py
+        │
+        ▼
+Database Layer (database.py) ──► MySQL 8 (InnoDB, Connection Pool, Atomic Transactions)
+```
+
+### Repository Structure
 
 ```text
 Vehicle-Rental-System/
-├── app.py                          # Flask entrypoint
-├── config.py                       # Environment-based configuration
-├── database.py                     # MySQL connection pool & atomic transaction manager
-├── init_db.py                      # Helper to apply schema.sql and seed.sql
-├── requirements.txt                # Python dependencies
-├── .env.example                    # Environment variable template
+├── app.py                              # Flask entrypoint (debug disabled by default)
+├── config.py                           # Environment-based config (requires SECRET_KEY outside testing)
+├── database.py                         # MySQL 8 connection pool, read snapshot refresh, atomic transactions
+├── init_db.py                          # Helper to apply schema.sql and seed.sql safely
+├── requirements.txt                    # Python dependencies
+├── pytest.ini                          # Pytest configuration
+├── .env.example                        # Environment variable template
+├── .gitignore                          # Excludes .env, .venv/, caches, logs
 ├── database/
-│   ├── schema.sql                  # Normalized MySQL 8 schema (6 tables)
-│   └── seed.sql                    # Sample cars, bikes, users, booking, return, review
-├── templates/                      # Jinja2 HTML templates (customer, admin, auth, base)
+│   ├── schema.sql                      # Normalized MySQL 8 schema (6 InnoDB tables)
+│   └── seed.sql                        # Sample cars, bikes, users, bookings, return, review
+├── templates/
+│   ├── base.html
+│   ├── index.html
+│   ├── vehicle_detail.html
+│   ├── login.html
+│   ├── register.html
+│   ├── error.html
+│   ├── partials/
+│   │   └── customer_modals.html        # Shared review & cancellation modals
+│   ├── customer/
+│   │   ├── dashboard.html
+│   │   ├── bookings.html
+│   │   └── payments.html
+│   └── admin/
+│       └── dashboard.html
 ├── static/
 │   ├── css/style.css
 │   ├── js/
+│   │   ├── main.js                     # Toast, CSRF-aware fetch helper, modal/tab/loading helpers
+│   │   ├── catalog.js
+│   │   ├── vehicle_detail.js
+│   │   ├── dashboard.js
+│   │   └── admin.js
 │   └── images/
 ├── app/
-│   ├── __init__.py                 # App factory & error handlers
-│   ├── auth.py                     # Password hashing & role-based decorators
-│   ├── validators.py               # Input & date validation helpers
+│   ├── __init__.py                     # App factory, CSRF check, security headers, error handlers
+│   ├── auth.py                         # Password hashing, CSRF tokens, RBAC decorators
+│   ├── validators.py                   # Input, date, decimal, boolean, and vehicle payload validation
 │   ├── services/
+│   │   ├── __init__.py
 │   │   ├── vehicle_service.py
 │   │   ├── booking_service.py
 │   │   ├── payment_service.py
@@ -54,19 +116,21 @@ Vehicle-Rental-System/
 │   │   ├── review_service.py
 │   │   └── admin_service.py
 │   └── routes/
+│       ├── __init__.py                 # Shared request payload & default date helpers
 │       ├── main_routes.py
 │       ├── auth_routes.py
 │       ├── customer_routes.py
 │       └── admin_routes.py
 └── tests/
-    └── test_app.py
+    ├── test_app.py                     # Unit, API, RBAC, rollback, route & static consistency tests
+    └── test_mysql_integration.py       # Live MySQL 8 constraint, FK, rollback & concurrency tests
 ```
 
 ---
 
 ## Database Schema (`vehicle_rental_db`)
 
-Normalized MySQL 8 schema using `InnoDB`, foreign keys, unique constraints, check constraints, and composite indexes across six core tables:
+Normalized MySQL 8 schema (3NF) using `InnoDB`, foreign keys (`ON DELETE RESTRICT` on financial/booking history, `ON DELETE CASCADE` on reviews), `CHECK` constraints, unique keys, and composite indexes across six tables:
 1. `users` — customer and administrator accounts (`role`: `customer` / `admin`)
 2. `vehicles` — cars and bikes (`vehicle_type`, `daily_rate`, `status`: `available` / `maintenance` / `inactive`)
 3. `bookings` — rental reservations (`booking_status`: `pending`, `confirmed`, `active`, `completed`, `cancelled`, `rejected`)
@@ -179,7 +243,7 @@ erDiagram
 
 ---
 
-## Setup Instructions
+## Installation & Setup Instructions
 
 ### 1. Prerequisites
 - Python 3.10+
@@ -196,9 +260,13 @@ pip install -r requirements.txt
 ```bash
 cp .env.example .env
 ```
-Edit `.env` with your MySQL 8 credentials (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`) and a strong `SECRET_KEY`.
+Generate a strong random `SECRET_KEY` (required outside testing mode; minimum 16 characters):
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+Update `.env` with your `SECRET_KEY`, MySQL 8 credentials (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`), and keep `FLASK_DEBUG=false` in production.
 
-### 4. Initialize Database & Sample Data
+### 4. Database Setup
 Option A — Using MySQL CLI:
 ```bash
 mysql -u root -p < database/schema.sql
@@ -225,35 +293,21 @@ Open `http://127.0.0.1:5000` in your browser.
 
 ---
 
-## Running Tests
+## Testing Instructions
+
+### 1. Run Unit, API, Route, and Mocked Workflow Tests
 ```bash
 .venv/bin/pytest -v
 ```
 
----
+### 2. Run Live MySQL 8 Integration Tests
+When a MySQL 8 server is running locally or remotely, set `TEST_DB_*` (or reuse `DB_*` from `.env`) and run `pytest`:
+```bash
+TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3306 TEST_DB_USER=root TEST_DB_PASSWORD=your_password .venv/bin/pytest -v tests/test_mysql_integration.py
+```
+If no MySQL 8 server is reachable, `tests/test_mysql_integration.py` skips explicitly with a diagnostic message instead of faking results.
 
-## QA Audit & Testing Results
-
-### Automated & Live Verification Performed
-1. **Unit & Integration Test Suite (`.venv/bin/pytest -v` — 10 passed)** against [tests/test_app.py](tests/test_app.py) using a stateful in-memory MySQL connection/cursor double (`FakeConnection` / `FakeCursor`):
-   - Customer registration, duplicate email/license rejection, Werkzeug `scrypt` password hashing, and inactive account login blocking (`403`).
-   - Role-based authorization (`@login_required`, `@admin_required`), unauthenticated `401`/redirect checks, customer `403` blocks on admin endpoints, and mid-session deactivation revocation.
-   - Vehicle CRUD (add, edit, status activate/deactivate, delete blocked with `409` when bookings exist) and car/bike category aggregation.
-   - Search & filtering validation (invalid `max_rate`, half-specified date ranges, parameterized SQL injection strings).
-   - Transactional booking creation, `maintenance`/`inactive` blocking, overlapping date prevention (`409` + rollback), inclusive day/rate calculations, and booking cancellation with automatic `paid` -> `refunded` updates.
-   - Admin booking approval/rejection, booking details modal endpoint, customer booking history endpoint, payment status filtering, return inspection with automatic late-fee calculation (`1.25x` daily rate per overdue day) and `major_damage` -> `maintenance` transition, and completed-rental-only review submission.
-2. **Static Consistency & Syntax Checks**:
-   - Verified every `url_for()` call in `templates/**/*.html` resolves to a registered Flask endpoint.
-   - Verified all 108 `document.getElementById(...)` references across `static/js/*.js` exist in the HTML templates.
-   - Ran `python -m compileall -q app config.py database.py app.py init_db.py tests` (exit code 0).
-3. **Live HTTP Server Smoke Check (`werkzeug.serving.make_server` on `127.0.0.1:5055`)**:
-   - Verified live HTTP `200` responses for `/login`, `/register`, `/static/css/style.css`, `/static/js/admin.js`, `/static/images/car-sedan.jpg`, `/static/images/bike-sport.jpg`, `404` for unknown routes, `401` for unauthenticated `/api/bookings`, and graceful `503` JSON error when MySQL on `127.0.0.1:3306` is unreachable.
-
-### Issues Found & Fixed During QA
-- **`mysql-connector-python` Connection Error Handling**: C-extension connection failures (`errno 2003`) raise `DatabaseError` rather than `InterfaceError`; updated `handle_db_error` in `app/__init__.py` to return clean `503` responses for MySQL connection errnos (`2002`, `2003`, `2005`, `2006`, `2013`).
-- **Mid-Session Account Revocation**: Updated `app/auth.py` decorators (`login_required`, `role_required`, `admin_required`) to verify active user status and role against the database on protected requests.
-- **SQL & Input Validation Hardening**: Enforced `min_len=2` on `full_name` (matching MySQL `chk_users_full_name`), escaped `%` and `_` in `LIKE` search terms, validated finite positive `max_rate`, rejected single-sided date ranges, blocked `/\` open-redirect targets on login, and added client-side password-confirmation checks in `static/js/main.js`.
-
-### Remaining Environment Limitations
-- **Live MySQL 8 Server**: No MySQL 8 daemon is running in the current sandbox environment (`127.0.0.1:3306` connection refused), so `database/schema.sql`, `database/seed.sql`, `init_db.py`, and live `InnoDB` `SELECT ... FOR UPDATE` locks have not yet been executed against a live MySQL 8 server here.
-- **Browser UI Execution**: Frontend templates, CSS breakpoints, and JS modules were verified via static DOM/endpoint checks and live HTTP serving; interactive browser rendering and client-side clicks were not executed in a live Chrome/Playwright session.
+### 3. Latest Executed Verification Results
+- **Automated Suite (`.venv/bin/pytest -v`)**: **17 passed, 3 skipped** (`tests/test_app.py`: 17 passed using `FakeState` / `FakeCursor` / `FakeConnection`; `tests/test_mysql_integration.py`: 3 skipped because no live MySQL 8 server is running on `127.0.0.1:3306` in this environment).
+- **Python Bytecode Compilation (`python3 -m compileall -q app config.py database.py app.py init_db.py tests`)**: Exit code 0.
+- **Live HTTP Server Smoke Check (`werkzeug.serving.make_server` on `127.0.0.1:5056` with `SECRET_KEY` set)**: Verified HTTP `200` and security headers (`X-Content-Type-Options: nosniff`) on `/login`, `/register`, `/static/css/style.css`, `/static/js/admin.js`, and clean `503` response on `/api/vehicles` when MySQL is unreachable.

@@ -1,11 +1,11 @@
-"""Flask application factory and error handlers."""
+"""Flask application factory, security middleware, and error handlers."""
 
 from pathlib import Path
 import mysql.connector
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, flash, jsonify, redirect, render_template, request, session
 from werkzeug.exceptions import BadRequest
 from config import Config
-from app.auth import current_user
+from app.auth import current_user, get_csrf_token, validate_csrf_token
 from database import close_db, init_pool
 from app.routes.admin_routes import admin_bp
 from app.routes.auth_routes import auth_bp
@@ -14,6 +14,7 @@ from app.routes.main_routes import main_bp
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 def create_app(config_class=Config):
@@ -24,13 +25,14 @@ def create_app(config_class=Config):
         static_folder=str(BASE_DIR / "static"),
     )
     app.config.from_object(config_class)
+    Config.validate_security(app.config)
 
     if not app.config.get("TESTING"):
         try:
             init_pool(app)
-        except Exception:
-            # Allow app creation even if DB server starts later; queries handle connection errors cleanly.
-            pass
+        except Exception as exc:
+            # Allow app creation even if DB starts later; requests handle connection errors cleanly.
+            app.logger.warning("Initial MySQL pool setup deferred: %s", exc)
 
     app.teardown_appcontext(close_db)
 
@@ -40,8 +42,35 @@ def create_app(config_class=Config):
     app.register_blueprint(admin_bp)
 
     @app.context_processor
-    def inject_user():
-        return {"current_user": current_user()}
+    def inject_globals():
+        return {
+            "current_user": current_user(),
+            "csrf_token": get_csrf_token,
+        }
+
+    @app.before_request
+    def enforce_csrf():
+        if not app.config.get("CSRF_ENABLED", True):
+            return None
+        if request.method not in UNSAFE_METHODS:
+            return None
+        # Validate CSRF for all HTML form submissions and authenticated browser mutations.
+        if not request.is_json or session.get("user_id"):
+            token = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token")
+            if not validate_csrf_token(token):
+                msg = "Invalid or missing security token. Please refresh and try again."
+                if request.path.startswith("/api/") or request.is_json:
+                    return jsonify({"error": msg}), 403
+                flash(msg, "danger")
+                return redirect(request.referrer or request.url), 403
+        return None
+
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
 
     @app.errorhandler(BadRequest)
     def bad_request(err):

@@ -1,5 +1,6 @@
 """Vehicle catalog, search/filtering, availability checks, and admin CRUD."""
 
+from decimal import Decimal
 import math
 import mysql.connector
 from database import db_transaction, query_all, query_one
@@ -16,8 +17,9 @@ def list_vehicles(filters=None, include_unavailable=False):
     if not include_unavailable:
         conditions.append("v.status = 'available'")
     elif filters.get("status"):
+        status_val = validate_enum(filters["status"], VEHICLE_STATUSES, "vehicle status")
         conditions.append("v.status = %s")
-        params.append(filters["status"].strip().lower())
+        params.append(status_val)
 
     if filters.get("vehicle_type") in ("car", "bike"):
         conditions.append("v.vehicle_type = %s")
@@ -120,14 +122,18 @@ def check_vehicle_availability(vehicle_id, start_str, end_str):
     if not vehicle:
         raise ServiceError("Vehicle not found.", 404)
 
+    daily_rate = Decimal(str(vehicle["daily_rate"])).quantize(Decimal("0.01"))
+    total_amount = (daily_rate * total_days).quantize(Decimal("0.01"))
+    security_deposit = Decimal(str(vehicle["security_deposit"])).quantize(Decimal("0.01"))
+
     if vehicle["status"] != "available":
         return {
             "available": False,
             "reason": f"Vehicle is currently {vehicle['status']} and cannot be booked.",
             "total_days": total_days,
-            "daily_rate": float(vehicle["daily_rate"]),
-            "total_amount": float(vehicle["daily_rate"]) * total_days,
-            "security_deposit": float(vehicle["security_deposit"]),
+            "daily_rate": float(daily_rate),
+            "total_amount": float(total_amount),
+            "security_deposit": float(security_deposit),
         }
 
     conflicts = query_all(
@@ -148,9 +154,9 @@ def check_vehicle_availability(vehicle_id, start_str, end_str):
             "available": False,
             "reason": "Vehicle already has an overlapping booking during the selected dates.",
             "total_days": total_days,
-            "daily_rate": float(vehicle["daily_rate"]),
-            "total_amount": float(vehicle["daily_rate"]) * total_days,
-            "security_deposit": float(vehicle["security_deposit"]),
+            "daily_rate": float(daily_rate),
+            "total_amount": float(total_amount),
+            "security_deposit": float(security_deposit),
             "conflicts": [
                 {
                     "start_date": c["start_date"].isoformat() if hasattr(c["start_date"], "isoformat") else str(c["start_date"]),
@@ -164,9 +170,9 @@ def check_vehicle_availability(vehicle_id, start_str, end_str):
         "available": True,
         "reason": "Vehicle is available for your selected dates.",
         "total_days": total_days,
-        "daily_rate": float(vehicle["daily_rate"]),
-        "total_amount": round(float(vehicle["daily_rate"]) * total_days, 2),
-        "security_deposit": float(vehicle["security_deposit"]),
+        "daily_rate": float(daily_rate),
+        "total_amount": float(total_amount),
+        "security_deposit": float(security_deposit),
     }
 
 

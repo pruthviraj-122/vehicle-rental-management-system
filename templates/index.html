@@ -111,11 +111,17 @@
         </select>
       </div>
       <div style="display:flex; gap:0.45rem;">
-        <button class="btn btn-primary" type="submit">Filter</button>
+        <button class="btn btn-primary" id="filterSubmitBtn" type="submit">Filter</button>
         <button class="btn btn-secondary" type="button" id="resetFiltersBtn">Reset</button>
       </div>
     </div>
   </form>
+
+  <div id="catalogLoading" class="loading-banner" style="display:none;" role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Checking fleet availability...</span>
+  </div>
+  <div id="catalogError" class="alert alert-danger" style="display:none;" role="alert"></div>
 
   <!-- Separate Cars Section -->
   <div class="fleet-section" id="carsSection">
@@ -145,6 +151,7 @@
               <div class="price-block">
                 <strong>${{ "%.2f"|format(v.daily_rate|float) }}</strong>
                 <span>/ day</span>
+                <div class="deposit-note">Deposit ${{ "%.0f"|format(v.security_deposit|float) }}</div>
               </div>
               <a class="btn btn-primary btn-sm" href="{{ url_for('main.vehicle_detail', vehicle_id=v.vehicle_id) }}">View &amp; Book</a>
             </div>
@@ -184,6 +191,7 @@
               <div class="price-block">
                 <strong>${{ "%.2f"|format(v.daily_rate|float) }}</strong>
                 <span>/ day</span>
+                <div class="deposit-note">Deposit ${{ "%.0f"|format(v.security_deposit|float) }}</div>
               </div>
               <a class="btn btn-primary btn-sm" href="{{ url_for('main.vehicle_detail', vehicle_id=v.vehicle_id) }}">View &amp; Book</a>
             </div>

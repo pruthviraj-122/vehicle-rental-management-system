@@ -12,14 +12,50 @@ document.addEventListener("DOMContentLoaded", () => {
   const bikesCount = document.getElementById("bikesCount");
   const countLabel = document.getElementById("catalogCount");
   const resetBtn = document.getElementById("resetFiltersBtn");
+  const filterSubmitBtn = document.getElementById("filterSubmitBtn");
+  const loadingBanner = document.getElementById("catalogLoading");
+  const errorBanner = document.getElementById("catalogError");
+  const heroStartInput = document.getElementById("heroStartDate");
+  const heroEndInput = document.getElementById("heroEndDate");
+  const filterStartInput = document.getElementById("filterStartDate");
+  const filterEndInput = document.getElementById("filterEndDate");
 
   if (!filterForm || !carsGrid || !bikesGrid) return;
+
+  let activeRequestId = 0;
+
+  function syncDateRange(startEl, endEl) {
+    if (!startEl || !endEl) return;
+    startEl.addEventListener("change", () => {
+      if (startEl.value) {
+        endEl.min = startEl.value;
+        if (endEl.value && endEl.value < startEl.value) {
+          endEl.value = startEl.value;
+        }
+      }
+    });
+  }
+
+  syncDateRange(heroStartInput, heroEndInput);
+  syncDateRange(filterStartInput, filterEndInput);
+
+  function setCatalogError(message) {
+    if (!errorBanner) return;
+    if (message) {
+      errorBanner.textContent = message;
+      errorBanner.style.display = "block";
+    } else {
+      errorBanner.textContent = "";
+      errorBanner.style.display = "none";
+    }
+  }
 
   function renderCard(v) {
     const fallback = v.vehicle_type === "car" ? "/static/images/car-sedan.svg" : "/static/images/bike-cruiser.svg";
     const imgUrl = escapeHtml(v.image_url || fallback);
     const rating = Number(v.avg_rating || 0).toFixed(1);
     const rate = Number(v.daily_rate || 0).toFixed(2);
+    const deposit = Number(v.security_deposit || 0).toFixed(0);
     return `
       <article class="vehicle-card">
         <div class="vehicle-card-media">
@@ -41,6 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="price-block">
               <strong>$${rate}</strong>
               <span>/ day</span>
+              <div class="deposit-note">Deposit $${deposit}</div>
             </div>
             <a class="btn btn-primary btn-sm" href="/vehicles/${Number(v.vehicle_id)}">View &amp; Book</a>
           </div>
@@ -77,17 +114,23 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function fetchAndRenderCatalog() {
-    const startVal = document.getElementById("filterStartDate").value;
-    const endVal = document.getElementById("filterEndDate").value;
+    const startVal = filterStartInput ? filterStartInput.value : "";
+    const endVal = filterEndInput ? filterEndInput.value : "";
+
+    setCatalogError("");
 
     if ((startVal && !endVal) || (!startVal && endVal)) {
-      showToast("Please select both start and end dates to check availability.", "error");
+      const msg = "Please select both start and end dates to check availability.";
+      setCatalogError(msg);
+      showToast(msg, "error");
       return;
     }
     if (startVal && endVal) {
       const days = calculateInclusiveDays(startVal, endVal);
       if (days <= 0) {
-        showToast("End date must be on or after the start date.", "error");
+        const msg = "End date must be on or after the start date.";
+        setCatalogError(msg);
+        showToast(msg, "error");
         return;
       }
     }
@@ -101,11 +144,23 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
+    const requestId = ++activeRequestId;
+    if (loadingBanner) loadingBanner.style.display = "flex";
+    setButtonLoading(filterSubmitBtn, true, "Filtering...");
+
     try {
       const data = await apiRequest(`/api/vehicles?${params.toString()}`);
+      if (requestId !== activeRequestId) return;
       renderVehicles(data.vehicles || []);
     } catch (err) {
+      if (requestId !== activeRequestId) return;
+      setCatalogError(err.message);
       showToast(err.message, "error");
+    } finally {
+      if (requestId === activeRequestId) {
+        if (loadingBanner) loadingBanner.style.display = "none";
+        setButtonLoading(filterSubmitBtn, false);
+      }
     }
   }
 
